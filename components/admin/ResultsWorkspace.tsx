@@ -16,8 +16,8 @@ const resultEntries = (results: TreatmentResult[]): ResultEntry[] => results.fla
     photoIndex: index,
     title: result.title,
     view: photo.view,
-    before: typeof photo.before === "string" ? photo.before : photo.before.src,
-    after: typeof photo.after === "string" ? photo.after : photo.after.src,
+    before: photo.before,
+    after: photo.after,
   })),
 );
 

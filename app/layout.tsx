@@ -27,6 +27,7 @@ const seasons = localFont({
 export const metadata: Metadata = {
   title: "Aesthera Mère | Personalized Aesthetic Care",
   description: "Explore personalized aesthetic treatments, clinic services, and consultations at Aesthera Mère.",
+  icons: { icon: "/images/icon.png" },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
