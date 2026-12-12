@@ -55,32 +55,26 @@ export default function SettingsWorkspace({ initialEntries }: Props) {
       if (!validHttps(values[id].trim())) { setNotice(`Enter a valid HTTPS link for ${id.replace("contact-", "")}.`); return; }
     }
     setSaving(true);
-    let completed = 0;
     try {
-      for (const { id } of fields) {
-        if (values[id] === saved[id]) continue;
-        const entry = initialEntries.find((item) => item.id === id);
-        if (!entry) throw new Error(`Website setting is missing: ${id}`);
-        const response = await fetch("/api/admin/content", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id, content: {
-            category: entry.category, title: entry.title, body: values[id], status: "published",
-          } }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || `Unable to save ${id}.`);
-        const savedBody = (result.content as ContentEntry).body;
-        setSaved((current) => ({ ...current, [id]: savedBody }));
-        setValues((current) => ({ ...current, [id]: savedBody }));
-        completed += 1;
+      const changes = Object.fromEntries(fields.filter(({ id }) => values[id] !== saved[id]).map(({ id }) => [id, values[id]]));
+      const response = await fetch("/api/admin/content", {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save clinic details.");
+      const entries = result.content as ContentEntry[];
+      if (!Array.isArray(entries) || entries.length !== Object.keys(changes).length) throw new Error("The saved settings could not be verified.");
+      const next = { ...saved };
+      for (const entry of entries) {
+        if (!(entry.id in changes)) throw new Error("The saved settings could not be verified.");
+        next[entry.id as FieldId] = entry.body;
       }
+      setSaved(next);
+      setValues(next);
       setNotice("Clinic details saved to Supabase and the website.");
       router.refresh();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to save clinic details.";
-      setNotice(completed ? `${completed} field${completed === 1 ? "" : "s"} saved. ${message} Please retry the remaining changes.` : message);
-      if (completed) router.refresh();
+      setNotice(error instanceof Error ? error.message : "Unable to save clinic details.");
     } finally { setSaving(false); }
   }
 

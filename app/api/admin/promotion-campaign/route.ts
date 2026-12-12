@@ -28,7 +28,7 @@ function decodeImage(dataUrl: string) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminEditorRequest(request)) return fail("Campaign editing is not allowed from this origin.", 403);
+  if (!(await isAdminEditorRequest(request))) return fail("Campaign editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   if (Number(request.headers.get("content-length") || 0) > 8 * 1024 * 1024) return fail("Campaign is too large.", 413);
   try {

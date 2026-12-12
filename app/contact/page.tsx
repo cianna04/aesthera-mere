@@ -21,7 +21,7 @@ async function ContactContent() {
   return (
     <>
       <main className="bg-[#FFFCF3] text-[#4C5534]">
-        <ContactHero />
+        <ContactHero phoneHref={clinic.phoneHref} />
 
         <section className="px-6 py-14 md:px-10 md:py-20" aria-labelledby="contact-details-title">
           <div className="mx-auto max-w-[1180px]">

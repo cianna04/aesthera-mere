@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { requireSuperAdmin } from "@/lib/superadmin-auth";
+export const instant = false;
 import type { ComponentType } from "react";
 import Appointments from "@/app/admin/appointments/page";
 import Calendar from "@/app/admin/calendar/page";
@@ -24,6 +26,7 @@ const pages: Record<string, ComponentType> = {
 };
 
 export default async function SuperadminModulePage({ params }: { params: Promise<{ module: string }> }) {
+  await requireSuperAdmin();
   const { module } = await params;
   const Page = pages[module];
   if (!Page) notFound();

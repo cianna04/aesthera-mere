@@ -22,7 +22,7 @@ function decodeImage(dataUrl: string) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminEditorRequest(request)) return fail("Homepage editing is not allowed from this origin.", 403);
+  if (!(await isAdminEditorRequest(request))) return fail("Homepage editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   if (Number(request.headers.get("content-length") || 0) > 3_000_000) return fail("Image is too large.", 413);
 

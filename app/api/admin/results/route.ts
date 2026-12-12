@@ -52,7 +52,7 @@ function asResult(row: Record<string, unknown>): TreatmentResult {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminEditorRequest(request)) return fail("Result editing is not allowed from this origin.", 403);
+  if (!(await isAdminEditorRequest(request))) return fail("Result editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   if (Number(request.headers.get("content-length") || 0) > 15 * 1024 * 1024) return fail("Result is too large.", 413);
   const db = database();
@@ -137,7 +137,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!isAdminEditorRequest(request)) return fail("Result editing is not allowed from this origin.", 403);
+  if (!(await isAdminEditorRequest(request))) return fail("Result editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   const db = database();
   if (!db) return fail("Supabase is not configured.", 503);

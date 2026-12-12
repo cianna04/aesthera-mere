@@ -3,6 +3,7 @@ import seed from "@/data/content-seed.json";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
 import { asContentEntry, siteContentColumns, type SiteContentRow } from "@/lib/site-content";
 import { FAQ_CATEGORIES } from "@/app/faq/faqData";
+import { parseClinicSettingChanges } from "@/lib/clinic-settings";
 import type { ContentEntry } from "@/types/content";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
@@ -32,7 +33,7 @@ function validUrl(value: string) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminEditorRequest(request)) return fail("Content editing is not allowed from this origin.", 403);
+  if (!(await isAdminEditorRequest(request))) return fail("Content editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   if (Number(request.headers.get("content-length") || 0) > 12000) return fail("Content is too large.", 413);
   const db = database();
@@ -74,8 +75,38 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PATCH(request: Request) {
+  if (!(await isAdminEditorRequest(request))) return fail("Content editing is not allowed from this origin.", 403);
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
+  if (Number(request.headers.get("content-length") || 0) > 8000) return fail("Settings are too large.", 413);
+  const db = database();
+  if (!db) return fail("Supabase is not configured.", 503);
+  try {
+    const body = await request.text();
+    if (body.length > 8000) return fail("Settings are too large.", 413);
+    const changes = parseClinicSettingChanges(JSON.parse(body));
+    if (!changes) return fail("Invalid clinic settings.", 400);
+    const ids = Object.keys(changes);
+    const { data: existing, error: readError } = await db.from("site_content")
+      .select(siteContentColumns).in("id", ids).eq("is_active", true);
+    if (readError) return fail("Unable to load clinic settings.", 503);
+    if (!existing || existing.length !== ids.length || existing.some((row) =>
+      fixed.get(row.id) !== row.category || row.status !== "published")) {
+      return fail("A published clinic setting is missing.", 409);
+    }
+    const updatedAt = new Date().toISOString();
+    const rows = existing.map((row) => ({
+      ...row, body: changes[row.id as keyof typeof changes], updated_at: updatedAt,
+    }));
+    const { data, error } = await db.from("site_content").upsert(rows, { onConflict: "id" })
+      .select(siteContentColumns);
+    if (error || !data || data.length !== ids.length) return fail("Unable to save clinic settings.", 503);
+    return Response.json({ content: (data as SiteContentRow[]).map(asContentEntry) }, { headers });
+  } catch { return fail("Unable to save clinic settings.", 503); }
+}
+
 export async function DELETE(request: Request) {
-  if (!isAdminEditorRequest(request)) return fail("Content editing is not allowed from this origin.", 403);
+  if (!(await isAdminEditorRequest(request))) return fail("Content editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   const db = database();
   if (!db) return fail("Supabase is not configured.", 503);

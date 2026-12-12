@@ -12,6 +12,66 @@ Use the [Aesthera Mère Canva picture collection](https://canva.link/6lewhp5xz0o
 
 ## Development
 
+### Super Admin sign-in setup
+
+The `/superadmin` password-only sign-in uses one verified Supabase Auth account identified by
+`SUPERADMIN_USER_ID`. The account email is kept off the login screen and must be
+verified before access or password recovery works. Do not add the password to source
+control. To create the development account, set the existing Supabase environment
+variables plus `SUPERADMIN_RECOVERY_EMAIL`, `SUPERADMIN_INITIAL_PASSWORD`, and
+`SUPERADMIN_APP_ORIGIN` (for example, `http://localhost:3000`) in a local ignored
+environment file. Then run `node --env-file=.env.local scripts/provision-superadmin.mjs`.
+The script sends an invitation and prints the new user ID. Add that ID as
+`SUPERADMIN_USER_ID` to the local environment, follow the email verification link,
+and restart the app. The initial development password must be supplied through the
+environment; change it in Super Admin Profile → Security to a strong password before production.
+Vercel Preview and Production require a verified real email and a strong-password
+upgrade. Reserved example.com test accounts work only in local development.
+
+For recovery, allow the app origin and `/superadmin/reset/confirm` redirect URL in
+Supabase Auth URL settings. Configure the Supabase recovery email template link as
+`{{ .RedirectTo }}?token_hash={{ .TokenHash }}` so the server can verify the email
+token before showing the new-password form. The reset form accepts an address entered
+by the person resetting, but sends a link only when it matches the account's already
+verified email. Changing that email in Settings requires the current password and
+email verification. If Secure Email Change is enabled, Supabase may require approval
+from both the old and new addresses.
+
+Set `SUPERADMIN_USER_ID` and the existing Supabase URL, publishable key, and server-only
+secret key in each deployment environment. Sign-in verifies the password through
+Supabase Auth. The browser receives HttpOnly, SameSite cookies with Supabase access
+and rotating refresh tokens; the server checks the configured user ID on protected
+pages and API requests. No separate staging password or session secret is used.
+
+The current per-IP login attempt counter is process-local. Configure a shared,
+durable rate limit before production deployment.
+
+### Staff accounts and password-only login
+
+Admin and Marketing use the same Supabase Auth project and HttpOnly session cookies as
+Super Admin. Each login finds the single active Supabase account whose trusted
+`app_metadata.staff_role` matches that dashboard. Login screens do not ask for an email.
+Only the configured Super Admin can use Users & Roles to create staff accounts, edit
+their names, emails and roles, reset passwords, or activate/deactivate them. Staff
+profiles can update only their own photo. All editor, booking, and patient APIs check
+verified Supabase sessions and server-side roles.
+
+For local testing only, set `ADMIN_AUTH_EMAIL` and `MARKETING_AUTH_EMAIL` to
+distinct reserved example.com addresses, plus `ADMIN_INITIAL_PASSWORD` and
+`MARKETING_INITIAL_PASSWORD` in ignored `.env.local`, then run
+`node --env-file=.env.local scripts/provision-staff-dev.mjs`. The script creates only
+reserved example.com addresses and never prints passwords. These accounts and their
+weak passwords are rejected when `NODE_ENV=production`, including Vercel Preview.
+Replace test addresses in Users & Roles with real staff emails, verify the email
+links, and set strong passwords before deployment. For real accounts, add
+`/staff/reset/confirm` to Supabase Auth redirect URLs. The invite/recovery callback
+accepts Supabase access-token fragments or token-hash links. Keep the existing
+Supabase URL, publishable key, server-only secret key, and `SUPERADMIN_USER_ID` in
+both local and Vercel environments; no separate staff session secret is needed.
+The temporary Super Admin example.com address also works only locally; email
+recovery cannot reach an example.com mailbox. Restore a real verified email in
+Profile → Security before deployment.
+
 ### Booking request backend
 
 The public booking form posts to `/api/booking-requests`. Apply
@@ -22,18 +82,15 @@ then set these environment variables in `.env.local` and in deployment settings:
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 SUPABASE_SECRET_KEY=YOUR_SERVER_ONLY_SECRET_KEY
-ADMIN_EMAILS=admin@example.com
+SUPERADMIN_USER_ID=YOUR_SUPER_ADMIN_AUTH_USER_ID
 ```
 
 The secret key must remain server only. The table has row level security enabled
 and grants no direct access to browser clients. Submitted bookings remain `pending`;
-clinic staff must confirm the schedule. `/api/admin/booking-requests` is prepared
-for the later admin connection. It supports listing requests and changing their
-status only after a valid Supabase Auth bearer token is verified and its confirmed
-email matches `ADMIN_EMAILS`. With no approved email configured, the API denies all
-access. The Appointments, Overview, Calendar, and Patients screens still use
-browser-saved sample records until admin access is implemented. Staff can review
-real requests in the Supabase dashboard in the meantime. If the database or key is
+clinic staff must confirm the schedule. `/api/admin/booking-requests` checks a
+verified Super Admin or Admin session before listing or changing requests. The
+Appointments and Calendar screens read Supabase data; Overview, Reports, and parts
+of patient appointment history still use browser-saved sample records. If the database or key is
 unavailable, the public booking form shows an error and does not claim the request
 was sent.
 
@@ -59,7 +116,7 @@ node --env-file=.env.local scripts/seed-doctor-profiles.mjs
 The seed inserts only missing doctor IDs; it does not replace existing rows. Row level
 security is enabled and browser roles have no table access. The public Doctors page
 and homepage doctor cards read published profiles from Supabase on the server. The
-admin editor saves through the server API. Admin access control is still deferred.
+admin editor saves through a server API restricted to Super Admin.
 For a new environment, run `node --env-file=.env.local scripts/setup-doctor-storage.mjs`
 to create the image bucket.
 
@@ -74,8 +131,8 @@ For a new environment, apply
 `supabase/migrations/20261209000000_testimonials.sql` in the Supabase SQL Editor,
 then run `node --env-file=.env.local scripts/seed-testimonials.mjs` to add the eight
 existing website reviews. The seed skips records already in the table. Row level
-security is enabled and browser roles have no direct table access. Admin login is
-still deferred, as with the other live content editors.
+security is enabled and browser roles have no direct table access. Only Super Admin
+and Marketing can edit approved testimonial content.
 
 ### Website content
 
@@ -139,12 +196,10 @@ activating or deactivating it, removing it, and editing the campaign hero save t
 to see the change. Removed offers are unpublished, so they no longer appear in admin
 or on the public site.
 
-The Promotions and Results write routes accept same-origin requests from the local
-development site and `https://aesthera-mere.vercel.app`. Admin authentication is not
-enabled yet, so anyone who opens those admin pages on the production site can change
-public cards and photos. Booking request data remains protected separately.
-The previous browser-only sign-in screen has been removed until real admin access
-is implemented; visiting `/admin/login` redirects to the admin workspace.
+The Promotions and Results write routes require both a same-origin request and a
+verified Super Admin or Marketing session. Booking and patient data require Super
+Admin or Admin. The password-only staff sign-in pages remain at `/admin/login` and
+`/marketing/login`.
 The "Official Treatment Packages" section below the offer cards is stored in
 `promotion_packages`. Apply `supabase/migrations/20261209030000_promotion_packages.sql`
 and run `node --env-file=.env.local --experimental-strip-types scripts/seed-promotion-packages.mjs`
@@ -166,7 +221,8 @@ node --env-file=.env.local --experimental-strip-types scripts/seed-treatments.mj
 node --env-file=.env.local scripts/setup-treatment-storage.mjs
 ```
 
-The seed inserts missing treatments only. Admin login remains deferred, so anyone who opens the production admin editor can change public treatment content.
+The seed inserts missing treatments only. Treatment editing requires a verified
+Super Admin session.
 
 ### Clinic settings
 

@@ -29,6 +29,7 @@ export function moduleHref(role: AdminRole, moduleName: AdminModule) {
 export function roleCanOpenPath(role: AdminRole, path: string) {
   const root = ROLE_ROOTS[role];
   if (path === root) return true;
+  if (path === `${root}/profile`) return true;
   const moduleName = path.startsWith(`${root}/`) ? path.slice(root.length + 1) : "";
   return ROLE_MODULES[role].includes(moduleName as AdminModule);
 }

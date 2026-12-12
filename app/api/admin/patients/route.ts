@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { authorizeBookingAdmin } from "@/lib/admin-booking-auth";
 import {
   PATIENT_COLUMNS,
   PATIENT_ID_PATTERN,
@@ -10,18 +10,7 @@ const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options"
 const fail = (message: string, status: number) => Response.json({ error: message }, { status, headers });
 
 async function authorize(request: Request) {
-  const token = request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9._~-]+)$/)?.[1];
-  if (!token) return null;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  const allowedEmails = new Set((process.env.ADMIN_EMAILS ?? "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean));
-  if (!url || !publishableKey || !secretKey || !allowedEmails.size) return null;
-
-  const authClient = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: { user }, error } = await authClient.auth.getUser(token);
-  if (error || !user?.email || !user.email_confirmed_at || !allowedEmails.has(user.email.toLowerCase())) return null;
-  return createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  return authorizeBookingAdmin(request);
 }
 
 function mutationOriginAllowed(request: Request) {

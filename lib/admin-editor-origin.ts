@@ -1,10 +1,14 @@
-const liveEditorOrigin = "https://aesthera-mere.vercel.app";
+import "server-only";
 
-/** Limit unauthenticated editing to the requested production domain and local dev. */
-export function isAdminEditorRequest(request: Request, environment = process.env.NODE_ENV) {
-  const url = new URL(request.url);
-  const localDevelopment = environment === "development" &&
-    (url.hostname === "localhost" || url.hostname === "127.0.0.1");
-  const liveProduction = environment === "production" && url.origin === liveEditorOrigin;
-  return (localDevelopment || liveProduction) && request.headers.get("origin") === url.origin;
+import { authorizeStaff } from "@/lib/staff-auth";
+import type { AdminRole } from "@/lib/admin-role-access";
+
+/** Mutating editor routes require both a same-origin request and a verified role. */
+export async function isAdminEditorRequest(request: Request) {
+  if (request.headers.get("origin") !== new URL(request.url).origin) return false;
+  const segment = new URL(request.url).pathname.split("/")[3];
+  const marketingModules = new Set(["promotions", "promotion-packages", "promotion-campaign", "results", "testimonials", "content"]);
+  const roles: AdminRole[] = marketingModules.has(segment) && !(segment === "content" && request.method === "PATCH")
+    ? ["superadmin", "marketing"] : ["superadmin"];
+  return Boolean(await authorizeStaff(request, roles));
 }

@@ -50,7 +50,7 @@ function decodeImage(dataUrl: string) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminEditorRequest(request)) return fail("Treatment editing is not allowed from this origin.", 403);
+  if (!(await isAdminEditorRequest(request))) return fail("Treatment editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   if (Number(request.headers.get("content-length") || 0) > 8 * 1024 * 1024) return fail("Treatment is too large.", 413);
   try {
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!isAdminEditorRequest(request)) return fail("Treatment editing is not allowed from this origin.", 403);
+  if (!(await isAdminEditorRequest(request))) return fail("Treatment editing is not allowed from this origin.", 403);
   try {
     const { id }: { id: unknown } = await request.json();
     if (typeof id !== "string" || !slugPattern.test(id)) return fail("Invalid treatment ID.", 400);

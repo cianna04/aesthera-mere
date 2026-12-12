@@ -1,6 +1,5 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type SVGProps } from "react";
 import AdminSelect from "@/components/admin/AdminSelect";
@@ -9,6 +8,7 @@ import { APPOINTMENTS_CHANGE_EVENT, linkPatientBookings, type PatientLinkedBooki
 import { listAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries } from "@/lib/admin-audit";
 import { PATIENT_STATUSES, type PatientInput, type PatientRecord } from "@/lib/patient-records";
+import { adminRequestHeaders } from "@/lib/admin-client-access";
 
 type IconProps = SVGProps<SVGSVGElement>;
 type Booking = PatientLinkedBooking & {
@@ -30,12 +30,6 @@ const statusClass: Record<PatientRecord["status"], string> = {
 
 function Icon({ children, ...props }: IconProps) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" {...props}>{children}</svg>;
-}
-
-function authClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  return url && key ? createClient(url, key) : null;
 }
 
 function initials(name: string) {
@@ -76,17 +70,15 @@ export default function PatientsWorkspace() {
     setState("loading");
     setMessage("");
     try {
-      const client = authClient();
-      if (!client) throw new Error("Supabase settings are missing.");
-      const { data: { session } } = await client.auth.getSession();
-      if (!session?.access_token) {
+      const authHeaders = await adminRequestHeaders();
+      if (!authHeaders) {
         setPatients([]);
         setLinks([]);
         setState("locked");
         return;
       }
       const response = await fetch("/api/admin/patients", {
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: authHeaders,
         cache: "no-store",
       });
       if (response.status === 401) {
@@ -105,10 +97,9 @@ export default function PatientsWorkspace() {
       setLinks(result.links);
       setSelectedId((current) => result.patients.some((patient) => patient.id === current) ? current : result.patients[0]?.id ?? "");
       setState("ready");
-    } catch (error) {
+    } catch {
       setState("error");
-      setMessage(error instanceof Error && error.message === "Supabase settings are missing."
-        ? error.message : "Could not load patient records. Please try again.");
+      setMessage("Could not load patient records. Please try again.");
     }
   }, []);
 
@@ -190,15 +181,14 @@ export default function PatientsWorkspace() {
     setSaving(true);
     setMessage("");
     try {
-      const client = authClient();
-      const { data: { session } } = client ? await client.auth.getSession() : { data: { session: null } };
-      if (!session?.access_token) {
+      const authHeaders = await adminRequestHeaders();
+      if (!authHeaders) {
         setState("locked");
         return;
       }
       const response = await fetch("/api/admin/patients", {
         method: editingPatient ? "PATCH" : "POST",
-        headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify(editingPatient ? { id: editingPatient.id, patient: input } : input),
       });
       if (!response.ok) {

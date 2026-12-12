@@ -30,7 +30,7 @@ function validMenu(value: unknown): value is MenuCategory[] {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminEditorRequest(request)) return fail("Package editing is not allowed from this origin.", 403);
+  if (!(await isAdminEditorRequest(request))) return fail("Package editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   if (Number(request.headers.get("content-length") || 0) > 500_000) return fail("Package data is too large.", 413);
   try {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import BookingTrigger from "@/components/BookingTrigger";
+import type { getPublicClinicDetails } from "@/lib/public-content";
 
 const clinicPhotos = [
   { src: "/images/about/about.png", alt: "Clinic reception and waiting area", position: "50% 48%" },
@@ -46,7 +47,7 @@ function PhotoStack({
   });
 }
 
-export default function ContactHero() {
+export default function ContactHero({ phoneHref }: { phoneHref: Awaited<ReturnType<typeof getPublicClinicDetails>>["phoneHref"] }) {
   const [clinicIndex, setClinicIndex] = useState(0);
   const [doctorIndex, setDoctorIndex] = useState(0);
 
@@ -93,7 +94,7 @@ export default function ContactHero() {
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <BookingTrigger className="font-montserrat inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#4C5534] px-6 text-xs font-semibold text-white transition-colors hover:bg-[#35452F] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4C5534]" />
-            <a href="tel:+639189365679" className="font-montserrat inline-flex min-h-12 items-center justify-center rounded-full border border-[#4C5534]/45 px-6 text-xs font-semibold transition-colors hover:bg-[#EDEFE6] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4C5534]">
+            <a href={phoneHref} className="font-montserrat inline-flex min-h-12 items-center justify-center rounded-full border border-[#4C5534]/45 px-6 text-xs font-semibold transition-colors hover:bg-[#EDEFE6] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4C5534]">
               Call the Clinic
             </a>
           </div>
