@@ -11,6 +11,8 @@ import Footer from "@/components/Footer";
 import { getPublicBookingTreatments, getPublicTreatmentNavigation } from "@/lib/public-content";
 import { getDoctorProfiles } from "@/lib/doctors";
 
+export const instant = false;
+
 const montserrat = localFont({
   src: "../public/fonts/Montserrat-Latin.woff2",
   variable: "--font-montserrat",
