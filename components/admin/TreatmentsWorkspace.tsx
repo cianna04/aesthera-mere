@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import type { ManagedTreatment, ManagedTreatmentInput } from "@/types/managed-treatment";
 import { treatmentCategories } from "@/data/treatments";
 
@@ -47,6 +48,13 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
   const [imagePreview, setImagePreview] = useState("");
   const [notice, setNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<ManagedTreatment | null>(null);
+
+  useEffect(() => {
+    if (!formOpen && !pendingDelete) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [formOpen, pendingDelete]);
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -202,9 +210,9 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
             ) : <p className="px-6 py-14 text-center font-montserrat text-xs text-[#80755F]">No treatments match your filters.</p>}
           </div>        </section>
 
-        {formOpen && (
+        {formOpen && createPortal(
           <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeForm(); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="treatment-form-title" className="scrollbar-hidden max-h-[92vh] w-full max-w-[860px] overflow-y-auto rounded-[24px] border border-[#80755F]/20 bg-[#F8F4EB] p-5 shadow-2xl sm:p-7">
+          <section role="dialog" aria-modal="true" aria-labelledby="treatment-form-title" className="scrollbar-hidden max-h-[calc(100dvh-3rem)] w-full max-w-[860px] overflow-y-auto rounded-[24px] border border-[#80755F]/20 bg-[#F8F4EB] p-5 shadow-2xl sm:p-7">
             <div className="flex items-start justify-between gap-3"><div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755f]">{editingId ? "Edit treatment" : "New treatment"}</p><h2 id="treatment-form-title" className="font-seasons mt-2 text-2xl text-[#4c5534]">{editingId ? "Update treatment details" : "Add a treatment"}</h2></div><button type="button" onClick={closeForm} className="font-montserrat text-[9px] font-bold uppercase text-[#718071]">Close</button></div>
             <form onSubmit={save} className="mt-5 grid gap-4 md:grid-cols-2">
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Treatment name *</span><input required value={form.name} onChange={(event) => update("name", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs outline-none" /></label>
@@ -228,11 +236,11 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
               <div className="md:col-span-2 flex flex-wrap items-center justify-end gap-3 border-t border-[#334b39]/10 pt-4"><button type="submit" disabled={saving} className="min-h-11 rounded-full bg-[#4c5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white disabled:opacity-50">{saving ? "Saving…" : editingId ? "Save changes" : "Add treatment"}</button></div>
             </form>
           </section>
-          </div>
+          </div>, document.body
         )}
       </div>
 
-      {pendingDelete && (
+      {pendingDelete && createPortal(
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#172119]/55 px-5 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDelete(null); }}>
           <section role="alertdialog" aria-modal="true" aria-labelledby="delete-treatment-title" className="w-full max-w-[440px] rounded-[24px] border border-[#334b39]/10 bg-[#fffcf3] p-6 shadow-2xl sm:p-7">
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#f3e8e2] text-[#8a5148]"><Icon><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6" /></Icon></div>
@@ -241,7 +249,7 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
             <p className="mt-3 font-montserrat text-xs leading-6 text-[#80755f]">Remove <strong className="font-semibold text-[#4c5534]">{pendingDelete.name}</strong> from the treatment list?</p>
             <div className="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" onClick={() => setPendingDelete(null)} className="min-h-11 rounded-full border border-[#334b39]/20 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#526557]">Cancel</button><button type="button" onClick={confirmDelete} className="min-h-11 rounded-full bg-[#8d5148] px-5 font-montserrat text-[9px] font-semibold uppercase text-white">Yes, remove</button></div>
           </section>
-        </div>
+        </div>, document.body
       )}
       {notice && <div role="status" className="fixed bottom-5 right-5 z-[60] max-w-sm rounded-2xl border border-[#334b39]/10 bg-white px-5 py-4 font-montserrat text-[10px] leading-5 text-[#4f6442] shadow-xl">{notice}</div>}
     </main>
