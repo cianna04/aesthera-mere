@@ -24,16 +24,16 @@ environment file. Then run `node --env-file=.env.local scripts/provision-superad
 The script sends an invitation and prints the new user ID. Add that ID as
 `SUPERADMIN_USER_ID` to the local environment, follow the email verification link,
 and restart the app. The initial development password must be supplied through the
-environment; change it in Super Admin Profile → Security to a strong password before production.
-Vercel Preview and Production require a verified real email and a strong-password
-upgrade. Reserved example.com test accounts work only in local development.
+environment. The temporary accounts can also sign in on the current Vercel testing
+deployment through Supabase Auth. Before the final public release, replace test
+emails with verified real addresses and set strong passwords in Profile → Security.
 
 For recovery, allow the app origin and `/superadmin/reset/confirm` redirect URL in
 Supabase Auth URL settings. Configure the Supabase recovery email template link as
 `{{ .RedirectTo }}?token_hash={{ .TokenHash }}` so the server can verify the email
 token before showing the new-password form. The reset form accepts an address entered
 by the person resetting, but sends a link only when it matches the account's already
-verified email. Changing that email in Settings requires the current password and
+verified email. Changing that email in Profile → Security requires the current password and
 email verification. If Secure Email Change is enabled, Supabase may require approval
 from both the old and new addresses.
 
@@ -56,21 +56,21 @@ their names, emails and roles, reset passwords, or activate/deactivate them. Sta
 profiles can update only their own photo. All editor, booking, and patient APIs check
 verified Supabase sessions and server-side roles.
 
-For local testing only, set `ADMIN_AUTH_EMAIL` and `MARKETING_AUTH_EMAIL` to
+To create the test accounts locally, set `ADMIN_AUTH_EMAIL` and `MARKETING_AUTH_EMAIL` to
 distinct reserved example.com addresses, plus `ADMIN_INITIAL_PASSWORD` and
 `MARKETING_INITIAL_PASSWORD` in ignored `.env.local`, then run
 `node --env-file=.env.local scripts/provision-staff-dev.mjs`. The script creates only
-reserved example.com addresses and never prints passwords. These accounts and their
-weak passwords are rejected when `NODE_ENV=production`, including Vercel Preview.
+reserved example.com addresses and never prints passwords. Once created, these
+same Supabase Auth accounts can sign in on localhost and the Vercel testing site.
 Replace test addresses in Users & Roles with real staff emails, verify the email
-links, and set strong passwords before deployment. For real accounts, add
+links, and set strong passwords before the final public release. For real accounts, add
 `/staff/reset/confirm` to Supabase Auth redirect URLs. The invite/recovery callback
 accepts Supabase access-token fragments or token-hash links. Keep the existing
 Supabase URL, publishable key, server-only secret key, and `SUPERADMIN_USER_ID` in
 both local and Vercel environments; no separate staff session secret is needed.
-The temporary Super Admin example.com address also works only locally; email
+The temporary Super Admin example.com address also works for Vercel testing; email
 recovery cannot reach an example.com mailbox. Restore a real verified email in
-Profile → Security before deployment.
+Profile → Security before the final public release.
 
 ### Booking request backend
 

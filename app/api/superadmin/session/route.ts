@@ -4,7 +4,6 @@ import {
   serviceClient, superAdminFromRequest,
 } from "@/lib/superadmin-auth";
 import { clearFailures, rateLimited, recordFailure } from "@/lib/superadmin-rate-limit";
-import { productionPasswordAllowed } from "@/lib/superadmin-role";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const denied = () => NextResponse.json({ error: "Incorrect password or account unavailable." }, { status: 401, headers });
@@ -31,9 +30,6 @@ export async function POST(request: Request) {
   if (error || !data.session || data.user?.id !== account.id || !data.user.email_confirmed_at) {
     recordFailure(request, "login");
     return denied();
-  }
-  if (!productionPasswordAllowed(data.user)) {
-    return NextResponse.json({ error: "A verified real email and stronger password are required for deployment." }, { status: 403, headers });
   }
   clearFailures(request, "login");
   const response = NextResponse.json({ authenticated: true }, { headers });

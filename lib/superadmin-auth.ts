@@ -4,7 +4,7 @@ import { createClient, type User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { configuredSuperAdminId, isConfiguredSuperAdmin, productionPasswordAllowed } from "@/lib/superadmin-role";
+import { configuredSuperAdminId, isConfiguredSuperAdmin } from "@/lib/superadmin-role";
 
 export const SUPERADMIN_COOKIE = "am_superadmin_session";
 export const SUPERADMIN_REFRESH_COOKIE = "am_superadmin_refresh";
@@ -44,9 +44,7 @@ export async function verifiedRecoveryAccount(token: string | null): Promise<Use
 }
 
 export async function verifiedSuperAdmin(token: string | null): Promise<User | null> {
-  const user = await verifiedRecoveryAccount(token);
-  if (user && !productionPasswordAllowed(user)) return null;
-  return user;
+  return verifiedRecoveryAccount(token);
 }
 
 export async function superAdminFromRequest(request: Request) {

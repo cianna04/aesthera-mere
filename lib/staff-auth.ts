@@ -6,17 +6,15 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import type { AdminRole } from "@/lib/admin-role-access";
 import { authClient, serviceClient, SUPERADMIN_COOKIE, tokenFromCookies } from "@/lib/superadmin-auth";
-import { isConfiguredSuperAdmin, productionPasswordAllowed } from "@/lib/superadmin-role";
+import { isConfiguredSuperAdmin } from "@/lib/superadmin-role";
 
 const staffRoles = new Set(["admin", "marketing"]);
 
 export function staffRole(user: User | null, token: string): AdminRole | null {
   if (!user?.email || !user.email_confirmed_at) return null;
-  if (isConfiguredSuperAdmin(user, token)) return productionPasswordAllowed(user) ? "superadmin" : null;
+  if (isConfiguredSuperAdmin(user, token)) return "superadmin";
   const role = user.app_metadata?.staff_role;
   if (!staffRoles.has(role) || user.app_metadata?.staff_active !== true) return null;
-  if (process.env.NODE_ENV === "production" &&
-    (user.app_metadata?.staff_password_upgraded !== true || user.email.toLowerCase().endsWith("@example.com"))) return null;
   const validAfter = user.app_metadata?.staff_valid_after;
   if (typeof validAfter === "number") {
     try {

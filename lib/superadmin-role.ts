@@ -18,8 +18,3 @@ export function isConfiguredSuperAdmin(user: User | null, token: string) {
   }
   return true;
 }
-
-export function productionPasswordAllowed(user: User) {
-  return process.env.NODE_ENV !== "production" ||
-    (user.app_metadata.superadmin_password_upgraded === true && !user.email?.toLowerCase().endsWith("@example.com"));
-}
