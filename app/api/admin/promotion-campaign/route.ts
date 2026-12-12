@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { revalidateTag } from "next/cache";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
+import { recordServerAudit } from "@/lib/server-audit";
 import type { PromoCampaignSettings } from "@/types/promo";
 
 const bucket = "promotion-images";
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
       .update({ settings: campaign, updated_at: new Date().toISOString() }).eq("id", "main").select("id").maybeSingle();
     if (error || !data) return fail("Unable to save the campaign.", 503);
     revalidateTag("promotions", { expire: 0 });
+    await recordServerAudit(request, db, "campaign.updated", "promotion_campaign", "main");
     return Response.json({ campaign }, { headers });
   } catch {
     return fail("Unable to save the campaign.", 503);

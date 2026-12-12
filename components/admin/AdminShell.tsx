@@ -42,6 +42,7 @@ const navigationSections = [
       { label: "Appointments", href: "/admin/appointments", icon: calendarIcon },
       { label: "Calendar", href: "/admin/calendar", icon: calendarIcon },
       { label: "Patients", href: "/admin/patients", icon: peopleIcon },
+      { label: "Patient consent", href: "/admin/consents", icon: contentIcon },
     ],
   },
   {

@@ -27,13 +27,19 @@ export type PatientInput = {
   status: PatientStatus;
   source: string;
   notes: string;
-  appointmentIds: string[];
 };
 
 export const PATIENT_COLUMNS = "id,name,phone,email,birthday,status,source,notes,created_at,updated_at";
 export const PATIENT_ID_PATTERN = /^PAT-[A-Z0-9]{4,6}$/;
-export const APPOINTMENT_ID_PATTERN = /^APT-[A-Z0-9-]{3,40}$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+function validBirthday(value: string | null): boolean {
+  if (value === null) return true;
+  if (!datePattern.test(value)) return false;
+  const date = new Date(`${value}T12:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value &&
+    value <= new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
 
 export function isPatientStatus(value: unknown): value is PatientStatus {
   return typeof value === "string" && PATIENT_STATUSES.some((status) => status === value);
@@ -47,12 +53,10 @@ export function parsePatientInput(value: unknown): PatientInput | null {
     typeof input.phone !== "string" || input.phone.length > 32 ||
     typeof input.email !== "string" || input.email.length > 254 ||
     (input.email !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) ||
-    !(input.birthday === null || typeof input.birthday === "string" && datePattern.test(input.birthday)) ||
+    !(input.birthday === null || typeof input.birthday === "string" && validBirthday(input.birthday)) ||
     !isPatientStatus(input.status) ||
     typeof input.source !== "string" || input.source.length > 80 ||
-    typeof input.notes !== "string" || input.notes.length > 2000 ||
-    !Array.isArray(input.appointmentIds) || input.appointmentIds.length > 100 ||
-    !input.appointmentIds.every((id) => typeof id === "string" && APPOINTMENT_ID_PATTERN.test(id))
+    typeof input.notes !== "string" || input.notes.length > 2000
   ) return null;
 
   return {
@@ -63,7 +67,6 @@ export function parsePatientInput(value: unknown): PatientInput | null {
     status: input.status,
     source: input.source.trim(),
     notes: input.notes.trim(),
-    appointmentIds: [...new Set(input.appointmentIds)],
   };
 }
 

@@ -11,14 +11,12 @@ const validPatient = {
   status: "Active",
   source: "Website",
   notes: "Test record",
-  appointmentIds: ["APT-1024", "APT-1024"],
 };
 
-test("normalizes valid patient input and deduplicates appointment links", () => {
+test("normalizes valid patient input", () => {
   assert.deepEqual(parsePatientInput(validPatient), {
     ...validPatient,
     email: "test@example.com",
-    appointmentIds: ["APT-1024"],
   });
 });
 
@@ -31,7 +29,8 @@ test("rejects invalid patient fields", () => {
     { ...validPatient, birthday: "04/12/1995" },
     { ...validPatient, status: "Archived" },
     { ...validPatient, notes: "x".repeat(2001) },
-    { ...validPatient, appointmentIds: ["not-an-appointment"] },
+    { ...validPatient, birthday: "2026-02-30" },
+    { ...validPatient, birthday: "2099-01-01" },
   ]) {
     assert.equal(parsePatientInput(value), null);
   }

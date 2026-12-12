@@ -33,6 +33,7 @@ export type TreatmentResult = {
   photos: ResultPhoto[];
   sourcePages: number[];
   labelEvidence: string;
+  isPublished?: boolean;
 };
 
 // Individual photo files downloaded from the COPY, not page screenshots.

@@ -30,6 +30,7 @@ create unique index if not exists patient_consents_one_verified_target_idx
   on public.patient_consents(target_kind, target_id) where status = 'verified';
 alter table public.patient_consents enable row level security;
 revoke all on public.patient_consents from anon, authenticated;
+grant select, insert, update on public.patient_consents to service_role;
 
 create table if not exists public.admin_audit_events (
   id uuid primary key default gen_random_uuid(),
@@ -44,6 +45,7 @@ create index if not exists admin_audit_events_recent_idx
   on public.admin_audit_events(occurred_at desc, id desc);
 alter table public.admin_audit_events enable row level security;
 revoke all on public.admin_audit_events from anon, authenticated;
+grant select, insert on public.admin_audit_events to service_role;
 create function public.prevent_admin_audit_mutation()
 returns trigger language plpgsql as $$ begin
   raise exception 'Audit events cannot be changed or removed';
@@ -52,7 +54,7 @@ create trigger admin_audit_immutable before update or delete on public.admin_aud
 for each row execute function public.prevent_admin_audit_mutation();
 
 -- Existing approved testimonials are retained exactly as the owner requested.
--- This snapshot exempts only their original signed-off text; edits need new consent.
+-- This snapshot preserves the original published text without recording signed consent.
 create table if not exists public.legacy_testimonial_publications (
   testimonial_id text primary key references public.testimonials(id) on delete restrict,
   content_hash text not null
@@ -63,6 +65,7 @@ from public.testimonials where is_published and status = 'approved'
 on conflict (testimonial_id) do nothing;
 alter table public.legacy_testimonial_publications enable row level security;
 revoke all on public.legacy_testimonial_publications from anon, authenticated;
+grant select on public.legacy_testimonial_publications to service_role;
 
 -- Existing published results keep their current media and publication state.
 -- The snapshot is not a signed consent; new or changed media still needs verification.
@@ -76,6 +79,7 @@ from public.treatment_results where is_published
 on conflict (result_id) do nothing;
 alter table public.legacy_result_publications enable row level security;
 revoke all on public.legacy_result_publications from anon, authenticated;
+grant select on public.legacy_result_publications to service_role;
 
 -- Signed proofs are never public. Only protected server routes use the service key.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

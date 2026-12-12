@@ -1,6 +1,7 @@
 import { BOOKING_REQUEST_COLUMNS, isDirectRequestTransitionAllowed, parseStatusChange } from "@/lib/admin-booking-requests";
 import { parseCalendarRange } from "@/lib/admin-calendar-requests";
 import { authorizeBookingAdmin } from "@/lib/admin-booking-auth";
+import { recordServerAudit } from "@/lib/server-audit";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const fail = (message: string, status: number) => Response.json({ error: message }, { status, headers });
@@ -22,6 +23,7 @@ export async function GET(request: Request) {
         .order("preferred_time", { ascending: true })
         .limit(1001);
       if (error) return fail("Unable to load booking requests.", 503);
+      await recordServerAudit(request, db, "booking.list_viewed", "booking_request", "collection");
       return Response.json({ requests: (data ?? []).slice(0, 1000), truncated: (data?.length ?? 0) > 1000 }, { headers });
     }
     const { data, error } = await db.from("booking_requests")
@@ -29,6 +31,7 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(1001);
     if (error) return fail("Unable to load booking requests.", 503);
+    await recordServerAudit(request, db, "booking.list_viewed", "booking_request", "collection");
     return Response.json({ requests: (data ?? []).slice(0, 1000), truncated: (data?.length ?? 0) > 1000 }, { headers });
   } catch {
     return fail("Unable to load booking requests.", 503);
@@ -56,6 +59,7 @@ export async function PATCH(request: Request) {
       .eq("id", id).eq("status", update.expectedStatus).select(BOOKING_REQUEST_COLUMNS).maybeSingle();
     if (error) return fail("Unable to update booking request.", 503);
     if (!data) return fail("This request changed or is unavailable. Refresh the list before trying again.", 409);
+    await recordServerAudit(request, db, `booking.${update.status}`, "booking_request", id);
     return Response.json({ request: data }, { headers });
   } catch {
     return fail("Invalid request.", 400);

@@ -1,4 +1,5 @@
 import { authorizeBookingAdmin } from "@/lib/admin-booking-auth";
+import { recordServerAudit } from "@/lib/server-audit";
 import { parseCalendarRange } from "@/lib/admin-calendar-requests";
 import { APPOINTMENT_COLUMNS, parseAppointmentTransition, parseManilaSchedule } from "@/lib/admin-scheduling";
 import { doctorScheduleError, type SchedulingDoctor } from "@/lib/admin-doctor-availability";
@@ -52,6 +53,7 @@ export async function GET(request: Request) {
     const { data: doctors, error: doctorError } = await db.from("doctor_profiles")
       .select("id,name").eq("is_published", true).order("sort_order");
     if (doctorError) return fail("Unable to load appointments.", 503);
+    await recordServerAudit(request, db, "appointment.list_viewed", "appointment", "collection");
     return Response.json({ appointments: (data ?? []).slice(0, 1000), doctors: doctors ?? [], truncated: (data?.length ?? 0) > 1000 }, { headers });
   } catch { return fail("Unable to load appointments.", 503); }
 }
@@ -84,6 +86,7 @@ export async function POST(request: Request) {
     const { data: appointment, error: readError } = await db.from("appointments")
       .select(APPOINTMENT_COLUMNS).eq("id", saved.id).single();
     if (readError || !appointment) return fail("Appointment saved; refresh to view its latest details.", 503);
+    await recordServerAudit(request, db, "appointment.scheduled", "appointment", saved.id);
     return Response.json({ appointment }, { headers });
   } catch { return fail("Invalid appointment details.", 400); }
 }
@@ -104,6 +107,7 @@ export async function PATCH(request: Request) {
     const { data: appointment, error: readError } = await db.from("appointments")
       .select(APPOINTMENT_COLUMNS).eq("id", saved.id).single();
     if (readError || !appointment) return fail("Appointment saved; refresh to view its latest details.", 503);
+    await recordServerAudit(request, db, `appointment.${parsed.status}`, "appointment", saved.id);
     return Response.json({ appointment }, { headers });
   } catch { return fail("Invalid appointment status change.", 400); }
 }

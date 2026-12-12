@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { revalidateTag } from "next/cache";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
+import { recordServerAudit } from "@/lib/server-audit";
 import type { MenuCategory } from "@/app/promos/holidayMenu";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
       .update({ menu, updated_at: new Date().toISOString() }).eq("id", "main").select("id").maybeSingle();
     if (error || !data) return fail("Unable to save packages.", 503);
     revalidateTag("promotions", { expire: 0 });
+    await recordServerAudit(request, db, "packages.updated", "promotion_packages", "main");
     return Response.json({ menu }, { headers });
   } catch {
     return fail("Unable to save packages.", 503);

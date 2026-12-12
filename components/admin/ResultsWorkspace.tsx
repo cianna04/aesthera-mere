@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import type { TreatmentResult } from "@/data/results";
 
-type ResultEntry = { id: string; groupId: string; photoIndex: number; title: string; view: string; before: string; after: string };
-type FormState = Omit<ResultEntry, "id" | "groupId" | "photoIndex">;
+type ResultEntry = { id: string; groupId: string; photoIndex: number; title: string; view: string; before: string; after: string; isPublished: boolean };
+type FormState = Omit<ResultEntry, "id" | "groupId" | "photoIndex" | "isPublished">;
 const emptyForm: FormState = { title: "", view: "Front view", before: "", after: "" };
 
 const resultEntries = (results: TreatmentResult[]): ResultEntry[] => results.flatMap((result) =>
@@ -18,6 +18,7 @@ const resultEntries = (results: TreatmentResult[]): ResultEntry[] => results.fla
     view: photo.view,
     before: photo.before,
     after: photo.after,
+    isPublished: result.isPublished === true,
   })),
 );
 
@@ -102,13 +103,26 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
         ? current.map((group) => group.id === saved.id ? saved : group)
         : [...current, saved]);
       closeForm();
-      setNotice("Result saved to Supabase. Reload the public Results page to see the change.");
+      setNotice("Result saved as a draft. Verify signed consent before publishing.");
       router.refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to save result.");
     } finally {
       setSaving(false);
     }
+  }
+
+  async function changePublication(id: string, publish: boolean) {
+    setSaving(true); setNotice("");
+    try {
+      const response = await fetch("/api/admin/results", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, publish }) });
+      const body = await response.json() as { error?: string; result?: TreatmentResult };
+      if (!response.ok || !body.result) throw new Error(body.error || "Unable to update publication.");
+      setGroups((current) => current.map((group) => group.id === id ? body.result! : group));
+      setNotice(publish ? "Result published." : "Result withdrawn from the public gallery.");
+      router.refresh();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to update publication."); }
+    finally { setSaving(false); }
   }
 
   async function removeResult() {
@@ -194,8 +208,9 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3 px-4 py-4">
-                  <div className="min-w-0"><h2 className="truncate font-seasons text-xl text-[#4C5534]">{item.title}</h2><p className="mt-1 font-montserrat text-[9px] text-[#80755F]">{item.view}</p></div>
+                  <div className="min-w-0"><h2 className="truncate font-seasons text-xl text-[#4C5534]">{item.title}</h2><p className="mt-1 font-montserrat text-[9px] text-[#80755F]">{item.view} · {item.isPublished ? "Published" : "Draft"}</p></div>
                   <div className="flex shrink-0 gap-2">
+                    {item.photoIndex === 0 && <button type="button" onClick={() => void changePublication(item.groupId, !item.isPublished)} disabled={saving} className="min-h-9 rounded-full border border-[#4C5534]/20 px-3.5 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] disabled:opacity-50">{item.isPublished ? "Unpublish" : "Publish"}</button>}
                     <button type="button" onClick={() => openEdit(item)} disabled={saving} className="min-h-9 rounded-full border border-[#4C5534]/20 px-3.5 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] transition-colors hover:bg-[#E8EEE3] disabled:opacity-50">Edit</button>
                     <button type="button" onClick={() => setPendingDelete(item)} disabled={saving} aria-label={"Remove " + item.title + " " + item.view} className="grid h-9 w-9 place-items-center rounded-full border border-[#8A5148]/20 text-[#8A5148] transition-colors hover:bg-[#F5E9E4] disabled:opacity-50"><Icon><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" /></Icon></button>
                   </div>

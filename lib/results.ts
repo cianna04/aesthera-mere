@@ -20,7 +20,7 @@ function isResultPhoto(value: unknown): value is ResultPhoto {
     (photo.layout === undefined || photo.layout === "stacked");
 }
 
-export async function getTreatmentResults(): Promise<TreatmentResult[]> {
+export async function getTreatmentResults(includeDrafts = false): Promise<TreatmentResult[]> {
   await io();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
@@ -29,9 +29,9 @@ export async function getTreatmentResults(): Promise<TreatmentResult[]> {
   const db = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data, error } = await db.from("treatment_results")
-    .select("id,title,photos,source_pages,label_evidence")
-    .eq("is_published", true)
+  let query = db.from("treatment_results").select("id,title,photos,source_pages,label_evidence,is_published");
+  if (!includeDrafts) query = query.eq("is_published", true);
+  const { data, error } = await query
     .order("sort_order", { ascending: true })
     .order("id", { ascending: true });
   if (error) throw new Error(`Unable to load treatment results: ${error.code || error.message}`);
@@ -46,6 +46,7 @@ export async function getTreatmentResults(): Promise<TreatmentResult[]> {
       photos: row.photos,
       sourcePages: row.source_pages,
       labelEvidence: row.label_evidence,
+      isPublished: (row as ResultRow & { is_published: boolean }).is_published,
     };
   });
 }

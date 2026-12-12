@@ -1,4 +1,4 @@
-export const APPOINTMENT_STATUSES = ["confirmed", "completed", "cancelled"] as const;
+export const APPOINTMENT_STATUSES = ["confirmed", "completed", "cancelled", "no-show"] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
 export type ScheduledAppointment = {
@@ -60,8 +60,8 @@ export function parseAppointmentTransition(value: unknown) {
   if (Object.keys(entry).sort().join(",") !== "expectedStatus,expectedUpdatedAt,id,status" ||
     typeof entry.id !== "string" || !uuid.test(entry.id) || entry.expectedStatus !== "confirmed" ||
     typeof entry.expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(entry.expectedUpdatedAt)) ||
-    (entry.status !== "completed" && entry.status !== "cancelled")) return null;
-  return { id: entry.id, expectedUpdatedAt: entry.expectedUpdatedAt, expectedStatus: "confirmed" as const, status: entry.status as "completed" | "cancelled" };
+    (entry.status !== "completed" && entry.status !== "cancelled" && entry.status !== "no-show")) return null;
+  return { id: entry.id, expectedUpdatedAt: entry.expectedUpdatedAt, expectedStatus: "confirmed" as const, status: entry.status as "completed" | "cancelled" | "no-show" };
 }
 
 export function scheduledDateManila(value: string) {

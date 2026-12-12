@@ -31,10 +31,11 @@ test("invalid dates, ranges, identifiers and statuses cannot reach the schedulin
   ]) assert.equal(parseManilaSchedule({ ...schedule, ...item }), null);
 });
 
-test("only confirmed appointments can be completed or cancelled", () => {
+test("only confirmed appointments can be completed, cancelled or marked no-show", () => {
   const base = { id: appointmentId, expectedStatus: "confirmed", expectedUpdatedAt: "2026-12-10T00:00:00Z" };
   assert.equal(parseAppointmentTransition({ ...base, status: "completed" })?.status, "completed");
   assert.equal(parseAppointmentTransition({ ...base, status: "cancelled" })?.status, "cancelled");
+  assert.equal(parseAppointmentTransition({ ...base, status: "no-show" })?.status, "no-show");
   for (const item of [{ status: "pending" }, { status: "confirmed" }, { expectedStatus: "cancelled", status: "completed" },
     { id: "bad", status: "cancelled" }, { expectedUpdatedAt: "bad", status: "cancelled" },
     { status: "cancelled", extra: true }]) {

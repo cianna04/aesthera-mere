@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { revalidateTag } from "next/cache";
 import { treatmentCategories } from "@/data/treatments";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
+import { recordServerAudit } from "@/lib/server-audit";
 import type { ManagedTreatment } from "@/types/managed-treatment";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
@@ -94,6 +95,7 @@ export async function POST(request: Request) {
       return fail(result.error.code === "23505" ? "Another treatment already uses this public path." : "Unable to save the treatment.", result.error.code === "23505" ? 409 : 503);
     }
     revalidateTag("treatments", { expire: 0 });
+    await recordServerAudit(request, db, "treatment.updated", "treatment", item.id);
     return Response.json({ treatment: { ...item, createdAt: result.data.created_at, updatedAt: result.data.updated_at } }, { headers });
   } catch {
     return fail("Unable to save the treatment.", 503);
@@ -112,6 +114,7 @@ export async function DELETE(request: Request) {
     if (error) return fail("Unable to remove the treatment.", 503);
     if (!data) return fail("Treatment not found.", 404);
     revalidateTag("treatments", { expire: 0 });
+    await recordServerAudit(request, db, "treatment.unpublished", "treatment", id);
     return Response.json({ removed: id }, { headers });
   } catch {
     return fail("Unable to remove the treatment.", 503);

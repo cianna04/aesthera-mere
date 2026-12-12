@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { revalidateTag } from "next/cache";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
+import { recordServerAudit } from "@/lib/server-audit";
 import { isHomepageHeroSettings } from "@/data/homepage-hero";
 import type { HomepageHeroSettings } from "@/types/homepage-hero";
 
@@ -93,6 +94,7 @@ export async function POST(request: Request) {
       return fail(updateError ? "Unable to save homepage images." : "Homepage images changed. Refresh and try again.", updateError ? 503 : 409);
     }
     revalidateTag("homepage-hero", { expire: 0 });
+    await recordServerAudit(request, db, "homepage.updated", "homepage_hero", "main");
     return Response.json({ settings: updated.settings }, { headers });
   } catch {
     return fail("Unable to save homepage images.", 503);

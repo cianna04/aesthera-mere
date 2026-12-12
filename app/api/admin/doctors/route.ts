@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
+import { recordServerAudit } from "@/lib/server-audit";
 import { asDoctorProfile, doctorColumns, type DoctorRow } from "@/lib/doctors";
 import type { DoctorProfileInput, DoctorWorkingDay } from "@/types/doctor";
 
@@ -132,6 +133,7 @@ export async function POST(request: Request) {
       }
       throw new Error("Unable to save the doctor profile.");
     }
+    await recordServerAudit(request, db, "doctor.updated", "doctor", data.id);
     return Response.json({ doctor: asDoctorProfile(data as DoctorRow) }, { headers });
   } catch (error) {
     if (uploaded.length) await db.storage.from(bucket).remove(uploaded);
@@ -153,6 +155,7 @@ export async function DELETE(request: Request) {
       .eq("id", id).eq("is_published", true).select("id").maybeSingle();
     if (error) return fail("Unable to remove the doctor profile.", 503);
     if (!data) return fail("Doctor profile not found.", 404);
+    await recordServerAudit(request, db, "doctor.unpublished", "doctor", id);
     return Response.json({ removed: id }, { headers });
   } catch {
     return fail("Unable to remove the doctor profile.", 503);

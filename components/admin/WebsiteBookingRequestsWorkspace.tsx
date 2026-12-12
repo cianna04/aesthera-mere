@@ -12,7 +12,7 @@ import ScheduledAppointmentEditor from "@/components/admin/ScheduledAppointmentE
 
 type LoadState = "loading" | "locked" | "ready" | "error";
 const statusLabels: Record<BookingStatus, string> = {
-  pending: "Pending", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled",
+  pending: "Pending", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", "no-show": "No-show",
 };
 
 function formattedDate(value: string) {
@@ -37,7 +37,7 @@ export default function WebsiteBookingRequestsWorkspace() {
   const [statusFilter, setStatusFilter] = useState<BookingStatus | "all">("all");
   const [query, setQuery] = useState("");
   const [appointmentQuery, setAppointmentQuery] = useState("");
-  const [appointmentStatus, setAppointmentStatus] = useState<"all" | "confirmed" | "completed" | "cancelled">("all");
+  const [appointmentStatus, setAppointmentStatus] = useState<"all" | "confirmed" | "completed" | "cancelled" | "no-show">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -134,7 +134,7 @@ export default function WebsiteBookingRequestsWorkspace() {
       {scheduleError && <p role="alert" className="mt-5 rounded-xl bg-[#f3eadb] p-4 font-montserrat text-xs">Booking requests are available. Confirmed scheduling is waiting for the appointments database migration.</p>}
       <section className="mt-7 rounded-2xl border border-[#334b39]/10 bg-white/75 p-5" aria-label="Scheduled appointments">
         <h2 className="font-seasons text-2xl">Scheduled appointments</h2>
-        <div className="mt-4 flex flex-wrap gap-2"><input type="search" aria-label="Search scheduled appointments" value={appointmentQuery} onChange={(event) => setAppointmentQuery(event.target.value)} placeholder="Search patient, service, doctor" className="min-h-10 flex-1 rounded-xl border border-[#334b39]/15 px-3 font-montserrat text-xs" /><select aria-label="Filter appointment status" value={appointmentStatus} onChange={(event) => setAppointmentStatus(event.target.value as typeof appointmentStatus)} className="min-h-10 rounded-xl border border-[#334b39]/15 px-3 font-montserrat text-xs"><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div>
+        <div className="mt-4 flex flex-wrap gap-2"><input type="search" aria-label="Search scheduled appointments" value={appointmentQuery} onChange={(event) => setAppointmentQuery(event.target.value)} placeholder="Search patient, service, doctor" className="min-h-10 flex-1 rounded-xl border border-[#334b39]/15 px-3 font-montserrat text-xs" /><select aria-label="Filter appointment status" value={appointmentStatus} onChange={(event) => setAppointmentStatus(event.target.value as typeof appointmentStatus)} className="min-h-10 rounded-xl border border-[#334b39]/15 px-3 font-montserrat text-xs"><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no-show">No-show</option></select></div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {visibleAppointments.length ? visibleAppointments.map((appointment) => <button key={appointment.id} type="button" disabled={!requests.some((item) => item.id === appointment.booking_request_id)} onClick={() => { setStatusFilter("all"); setQuery(""); setSelectedId(appointment.booking_request_id); }} className="rounded-xl bg-[#f5f5ef] p-4 text-left hover:bg-[#e9eee5] disabled:cursor-not-allowed disabled:opacity-50">
             <strong className="block font-montserrat text-xs">{appointment.booking_requests?.first_name} {appointment.booking_requests?.last_name}</strong>

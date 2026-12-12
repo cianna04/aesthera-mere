@@ -33,7 +33,9 @@ export default function TestimonialsWorkspace({ initialTestimonials }: { initial
     setNotice(""); setFormOpen(true);
   }
   function closeForm() { setFormOpen(false); setEditingId(null); setForm(emptyForm); }
-  function update<K extends keyof FormState>(key: K, value: FormState[K]) { setForm((current) => ({ ...current, [key]: value })); }
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) { setForm((current) => ({ ...current, [key]: value,
+    ...((key === "name" || key === "quote") && value !== current[key] ? { status: "pending" as const } : {}),
+  })); }
 
   async function persist(record: FormState, id?: string): Promise<TestimonialRecord> {
     const response = await fetch("/api/admin/testimonials", {

@@ -9,9 +9,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="grid gap-2"><span className="font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#667068]">{label}</span>{children}</label>;
 }
 
-export default function PatientEditor({ patient, appointmentIds, saving, onClose, onSubmit }: {
+export default function PatientEditor({ patient, saving, onClose, onSubmit }: {
   patient?: PatientRecord | null;
-  appointmentIds: string[];
   saving: boolean;
   onClose: () => void;
   onSubmit: (input: PatientInput) => void;
@@ -33,7 +32,6 @@ export default function PatientEditor({ patient, appointmentIds, saving, onClose
       status: String(data.get("status")) as PatientRecord["status"],
       source: String(data.get("source") ?? "").trim(),
       notes: String(data.get("notes") ?? "").trim(),
-      appointmentIds,
     });
   }
 
@@ -53,7 +51,6 @@ export default function PatientEditor({ patient, appointmentIds, saving, onClose
           <Field label="Birthday"><input name="birthday" type="date" defaultValue={patient?.birthday ?? ""} className={inputClass} /></Field>
           <Field label="Referral source"><input name="source" maxLength={80} defaultValue={patient?.source} placeholder="Website, referral, walk-in…" className={inputClass} /></Field>
           <div className="sm:col-span-2"><Field label="Clinic note"><textarea name="notes" rows={4} maxLength={2000} defaultValue={patient?.notes} className={`${inputClass} py-3`} /></Field></div>
-          {appointmentIds.length > 0 && <p className="sm:col-span-2 font-montserrat text-[9px] text-[#667068]">{appointmentIds.length} linked appointment{appointmentIds.length === 1 ? "" : "s"} will remain attached to this record.</p>}
           <div className="sm:col-span-2 flex flex-col-reverse gap-2 border-t border-[#334b39]/8 pt-4 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} disabled={saving} className="min-h-11 rounded-full border border-[#334b39]/15 px-5 font-montserrat text-[9px] font-bold uppercase text-[#536057]">Discard</button>
             <button type="submit" disabled={saving} className="min-h-11 rounded-full bg-[#344c38] px-6 font-montserrat text-[9px] font-bold uppercase tracking-[0.1em] text-white disabled:opacity-50">{saving ? "Saving…" : patient ? "Save changes" : "Add patient"}</button>

@@ -1,5 +1,5 @@
 import ResultsWorkspace from "@/components/admin/ResultsWorkspace";
-import { getPublicResults } from "@/lib/public-content";
+import { getTreatmentResults } from "@/lib/results";
 import { Suspense } from "react";
 
 export const metadata = {
@@ -7,7 +7,7 @@ export const metadata = {
 };
 
 async function ResultDraftWorkspace() {
-  const results = await getPublicResults();
+  const results = await getTreatmentResults(true);
   return <ResultsWorkspace initialResults={results} />;
 }
 

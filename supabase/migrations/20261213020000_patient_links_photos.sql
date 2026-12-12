@@ -8,6 +8,7 @@ create table if not exists public.patient_booking_links (
 create index if not exists patient_booking_links_patient_idx on public.patient_booking_links(patient_id);
 alter table public.patient_booking_links enable row level security;
 revoke all on public.patient_booking_links from anon, authenticated;
+grant select, insert, delete on public.patient_booking_links to service_role;
 
 -- Concern photos are private clinical records, never public website assets.
 create table if not exists public.patient_concern_photos (
@@ -23,6 +24,7 @@ create index if not exists patient_concern_photos_patient_idx
   on public.patient_concern_photos(patient_id, uploaded_at desc) where removed_at is null;
 alter table public.patient_concern_photos enable row level security;
 revoke all on public.patient_concern_photos from anon, authenticated;
+grant select, insert, update on public.patient_concern_photos to service_role;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('patient-concern-photos', 'patient-concern-photos', false, 5242880,

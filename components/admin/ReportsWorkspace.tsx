@@ -1,78 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { ReportAppointmentStatus } from "@/types/clinic";
-import { APPOINTMENTS_CHANGE_EVENT, listAppointmentRecords } from "@/lib/appointment-data";
+import type { ReportRow } from "@/lib/admin-report-data";
 
-type ReportStatus = ReportAppointmentStatus;
-type Dimension = "Treatment" | "Doctor" | "Source";
+type ReportStatus = ReportRow["status"];
+type Dimension = "Treatment" | "Doctor" | "Source" | "Status";
 type DateRange = "30 days" | "90 days" | "All time";
 type ExportFormat = "excel" | "pdf";
-type Appointment = {
-  id: string;
-  date: string | null;
-  dateAssumed: boolean;
-  time: string;
-  client: string;
-  treatment: string;
-  doctor: string;
-  source: string;
-  status: ReportStatus;
-};
+type Appointment = ReportRow;
 type Group = { label: string; count: number };
 
 const PAGE_SIZE = 8;
-const dimensions: Dimension[] = ["Treatment", "Doctor", "Source"];
-const statuses = ["All statuses", "Pending", "Confirmed", "Completed", "Cancelled", "No-show", "Other"] as const;
+const dimensions: Dimension[] = ["Treatment", "Doctor", "Source", "Status"];
+const statuses = ["All statuses", "Pending", "Confirmed", "Completed", "Cancelled", "No-show"] as const;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const inputClass = "min-h-11 w-full rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3.5 font-montserrat text-[10px] text-[#354239] outline-none transition-colors duration-200 focus:border-[#344b38]/35 focus:ring-3 focus:ring-[#344b38]/8";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function stringValue(value: unknown, fallback: string) {
-  return typeof value === "string" && value.trim() ? value.trim() : fallback;
-}
-
-function normalizeStatus(value: unknown): ReportStatus {
-  if (typeof value !== "string") return "Other";
-  const status = value.trim().toLowerCase();
-  if (status === "pending") return "Pending";
-  if (status === "confirmed") return "Confirmed";
-  if (status === "completed") return "Completed";
-  if (status === "cancelled" || status === "canceled") return "Cancelled";
-  if (status === "no-show" || status === "no show" || status === "noshow") return "No-show";
-  return "Other";
-}
-
-function normalizeAppointment(value: unknown, index: number, today: string): Appointment | null {
-  if (!isRecord(value)) return null;
-  const date = typeof value.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.date)
-    ? value.date
-    : value.date == null ? today : null;
-  const dateAssumed = value.date == null;
-  const time = typeof value.time === "string" && /^\d{2}:\d{2}$/.test(value.time) ? value.time : "—";
-  return {
-    id: stringValue(value.id, `Booking ${index + 1}`),
-    date,
-    dateAssumed,
-    time,
-    client: stringValue(value.client, stringValue(value.patient, "Patient not recorded")),
-    treatment: stringValue(value.treatment, "Treatment not recorded"),
-    doctor: stringValue(value.doctor, "Doctor not recorded"),
-    source: stringValue(value.source, "Not recorded"),
-    status: normalizeStatus(value.status),
-  };
-}
-
-async function readAppointments(today: string) {
-  const parsed = await listAppointmentRecords();
-  if (!parsed) return { appointments: [] as Appointment[], skipped: 0 };
-  const normalized = parsed.map((item, index) => normalizeAppointment(item, index, today));
-  const appointments = normalized.filter((item): item is Appointment => item !== null);
-  return { appointments, skipped: normalized.length - appointments.length };
-}
 
 function manilaToday() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
@@ -128,7 +70,7 @@ export default function ReportsWorkspace() {
   const [hydrated, setHydrated] = useState(false);
   const [today, setToday] = useState("");
   const [storageError, setStorageError] = useState("");
-  const [skippedCount, setSkippedCount] = useState(0);
+  const [truncated, setTruncated] = useState(false);
   const [range, setRange] = useState<DateRange>("30 days");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("excel");
   const [dimension, setDimension] = useState<Dimension>("Treatment");
@@ -141,27 +83,24 @@ export default function ReportsWorkspace() {
   useEffect(() => {
     function refresh() { void (async () => {
       try {
-        const reportToday = manilaToday();
-        const result = await readAppointments(reportToday);
-        setAppointments(result.appointments);
-        setToday(reportToday);
-        setSkippedCount(result.skipped);
+        const response = await fetch("/api/admin/reports", { cache: "no-store" });
+        const result = await response.json() as { rows?: Appointment[]; today?: string; truncated?: boolean; error?: string };
+        if (!response.ok || !Array.isArray(result.rows) || !result.today) throw new Error(result.error || "Could not load reports.");
+        setAppointments(result.rows);
+        setToday(result.today);
+        setTruncated(result.truncated === true);
         setStorageError("");
       } catch (error) {
         setAppointments([]);
-        setStorageError(error instanceof Error ? error.message : "Could not read saved booking data.");
+        setStorageError(error instanceof Error ? error.message : "Could not load reports.");
       } finally {
         setHydrated(true);
       }
     })(); }
 
     refresh();
-    window.addEventListener("storage", refresh);
-    window.addEventListener(APPOINTMENTS_CHANGE_EVENT, refresh);
     window.addEventListener("focus", refresh);
     return () => {
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener(APPOINTMENTS_CHANGE_EVENT, refresh);
       window.removeEventListener("focus", refresh);
     };
   }, []);
@@ -195,7 +134,7 @@ export default function ReportsWorkspace() {
   }, [periodAppointments, query, status]);
 
   const breakdown = useMemo(() => {
-    const field = dimension.toLowerCase() as "treatment" | "doctor" | "source";
+    const field = dimension.toLowerCase() as "treatment" | "doctor" | "source" | "status";
     return groupBy(periodAppointments, (appointment) => appointment[field]);
   }, [dimension, periodAppointments]);
 
@@ -229,7 +168,12 @@ export default function ReportsWorkspace() {
   const maxWeekdayCount = Math.max(1, ...weekdayBreakdown.map((item) => item.count));
   const maxTimeCount = Math.max(1, ...timeBreakdown.map((item) => item.count));
 
-  function exportReport() {
+  async function exportReport() {
+    try {
+      const audit = await fetch("/api/admin/reports", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format: exportFormat === "pdf" ? "pdf" : "csv" }) });
+      if (!audit.ok) { setNotice("Export could not be recorded. Try again."); return; }
+    } catch { setNotice("Export could not be recorded. Try again."); return; }
     if (exportFormat === "pdf") {
       void downloadPdfReport();
       return;
@@ -369,7 +313,7 @@ export default function ReportsWorkspace() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Clinic operations</p>
-              <span className="rounded-full bg-[#e8eee6] px-2.5 py-1 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#56715b]">Browser-saved data</span>
+              <span className="rounded-full bg-[#e8eee6] px-2.5 py-1 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#56715b]">Live clinic data</span>
             </div>
             <h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none tracking-[-0.025em] text-[#2e4433]">Reports</h1>
           </div>
@@ -396,8 +340,8 @@ export default function ReportsWorkspace() {
           </div>
         </header>
 
-        {storageError && <p role="alert" className="mt-5 rounded-2xl border border-[#a76858]/20 bg-[#f4e8e3] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#805247]">Reports could not read this browser’s saved appointments: {storageError}</p>}
-        {!storageError && skippedCount > 0 && <p role="status" className="mt-5 rounded-2xl border border-[#b89a6d]/20 bg-[#f3eadb] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#796341]">{skippedCount} malformed booking record{skippedCount === 1 ? " was" : "s were"} skipped.</p>}
+        {storageError && <p role="alert" className="mt-5 rounded-2xl border border-[#a76858]/20 bg-[#f4e8e3] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#805247]">{storageError}</p>}
+        {truncated && <p role="alert" className="mt-5 rounded-2xl border border-[#b89a6d]/20 bg-[#f3eadb] px-4 py-3 font-montserrat text-[10px]">Report reached the 10,000-record limit. Counts may be incomplete.</p>}
 
         <section aria-label="Booking summary" className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <SummaryCard value={periodAppointments.length} label="Bookings" />
@@ -520,7 +464,6 @@ function StatusBadge({ status }: { status: ReportStatus }) {
     Completed: "bg-[#e3e9ed] text-[#4d6471]",
     Cancelled: "bg-[#eee9e6] text-[#776b65]",
     "No-show": "bg-[#f4e1df] text-[#8b4e49]",
-    Other: "bg-[#ecece8] text-[#646b64]",
   };
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] ${styles[status]}`}>{status}</span>;
 }

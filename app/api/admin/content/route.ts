@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import seed from "@/data/content-seed.json";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
+import { recordServerAudit } from "@/lib/server-audit";
 import { asContentEntry, siteContentColumns, type SiteContentRow } from "@/lib/site-content";
 import { FAQ_CATEGORIES } from "@/app/faq/faqData";
 import { parseClinicSettingChanges } from "@/lib/clinic-settings";
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
         .select(siteContentColumns).maybeSingle();
       if (error) return fail("Unable to save the content.", 503);
       if (!data) return fail("Content entry no longer exists.", 404);
+      await recordServerAudit(request, db, "content.updated", "site_content", id);
       return Response.json({ content: asContentEntry(data as SiteContentRow) }, { headers });
     }
     const { data: last, error: orderError } = await db.from("site_content").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
@@ -69,6 +71,7 @@ export async function POST(request: Request) {
     const { data, error } = await db.from("site_content").insert({ id, ...values, sort_order: (last?.sort_order ?? -1) + 1, is_active: true })
       .select(siteContentColumns).single();
     if (error) return fail("Unable to save the content.", 503);
+    await recordServerAudit(request, db, "content.created", "site_content", id);
     return Response.json({ content: asContentEntry(data as SiteContentRow) }, { headers });
   } catch {
     return fail("Unable to save the content.", 503);
@@ -101,6 +104,7 @@ export async function PATCH(request: Request) {
     const { data, error } = await db.from("site_content").upsert(rows, { onConflict: "id" })
       .select(siteContentColumns);
     if (error || !data || data.length !== ids.length) return fail("Unable to save clinic settings.", 503);
+    for (const id of ids) await recordServerAudit(request, db, "setting.updated", "site_content", id);
     return Response.json({ content: (data as SiteContentRow[]).map(asContentEntry) }, { headers });
   } catch { return fail("Unable to save clinic settings.", 503); }
 }
@@ -119,6 +123,7 @@ export async function DELETE(request: Request) {
       .eq("id", id).eq("category", "FAQ").eq("is_active", true).select("id").maybeSingle();
     if (error) return fail("Unable to remove the FAQ.", 503);
     if (!data) return fail("FAQ not found.", 404);
+    await recordServerAudit(request, db, "content.removed", "site_content", id);
     return Response.json({ removed: id }, { headers });
   } catch { return fail("Unable to remove the FAQ.", 503); }
 }

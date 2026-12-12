@@ -56,7 +56,7 @@ export default function ScheduledAppointmentEditor({ request, appointment, docto
     }
   }
 
-  if (request.status === "cancelled" || request.status === "completed") {
+  if (request.status === "cancelled" || request.status === "completed" || request.status === "no-show") {
     return <p className="mt-5 font-montserrat text-xs">{appointment ? `Scheduled appointment: ${appointment.status}.` : "This request is closed."}</p>;
   }
 
@@ -76,6 +76,7 @@ export default function ScheduledAppointmentEditor({ request, appointment, docto
       {appointment?.status === "confirmed" && <>
         <button type="button" disabled={busy} onClick={() => void send("PATCH", { id: appointment.id, status: "completed", expectedStatus: "confirmed", expectedUpdatedAt: appointment.updated_at })} className="min-h-10 rounded-full border border-[#344b38]/20 px-4 font-montserrat text-[10px] disabled:opacity-50">Mark completed</button>
         <button type="button" disabled={busy} onClick={() => void send("PATCH", { id: appointment.id, status: "cancelled", expectedStatus: "confirmed", expectedUpdatedAt: appointment.updated_at })} className="min-h-10 rounded-full border border-[#344b38]/20 px-4 font-montserrat text-[10px] disabled:opacity-50">Cancel appointment</button>
+        <button type="button" disabled={busy} onClick={() => void send("PATCH", { id: appointment.id, status: "no-show", expectedStatus: "confirmed", expectedUpdatedAt: appointment.updated_at })} className="min-h-10 rounded-full border border-[#344b38]/20 px-4 font-montserrat text-[10px] disabled:opacity-50">Mark no-show</button>
       </>}
     </div>
     {notice && <p role="status" className="mt-3 font-montserrat text-[10px] leading-5">{notice}</p>}

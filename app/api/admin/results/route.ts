@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { ResultPhoto, TreatmentResult } from "@/data/results";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
+import { recordServerAudit } from "@/lib/server-audit";
 
 const bucket = "result-images";
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
@@ -48,6 +49,7 @@ function asResult(row: Record<string, unknown>): TreatmentResult {
     photos: row.photos as ResultPhoto[],
     sourcePages: row.source_pages as number[],
     labelEvidence: row.label_evidence as string,
+    isPublished: row.is_published as boolean,
   };
 }
 
@@ -72,8 +74,8 @@ export async function POST(request: Request) {
     let previous: Record<string, unknown> | null = null;
     if (editing) {
       const { data, error } = await db.from("treatment_results")
-        .select("id,title,photos,source_pages,label_evidence")
-        .eq("id", id).eq("is_published", true).maybeSingle();
+        .select("id,title,photos,source_pages,label_evidence,is_published")
+        .eq("id", id).maybeSingle();
       if (error) return fail("Unable to load the result.", 503);
       if (!data || !Array.isArray(data.photos) || (photoIndex as number) >= data.photos.length) return fail("Result no longer exists.", 404);
       previous = data;
@@ -96,11 +98,13 @@ export async function POST(request: Request) {
 
     const previousPhoto = editing ? (previous?.photos as ResultPhoto[])[photoIndex as number] : undefined;
     const photo: ResultPhoto = {
+      ...previousPhoto,
       before: await photoUrl(entry.before, "before"),
       after: await photoUrl(entry.after, "after"),
       view: entry.view.trim(),
-      ...(previousPhoto?.layout === "stacked" ? { layout: "stacked" as const } : {}),
     };
+    const comparisonUnchanged = previousPhoto?.before === photo.before &&
+      previousPhoto.after === photo.after && previousPhoto.view === photo.view;
     const photos = editing ? [...(previous?.photos as ResultPhoto[])] : [];
     if (editing) {
       photos[photoIndex as number] = photo;
@@ -110,13 +114,14 @@ export async function POST(request: Request) {
     const values = {
       title: entry.title.trim(),
       photos,
+      is_published: comparisonUnchanged && previous?.is_published === true,
       updated_at: new Date().toISOString(),
     };
     let saved: Record<string, unknown> | null = null;
     if (editing) {
       const { data, error } = await db.from("treatment_results").update(values)
-        .eq("id", id).eq("is_published", true)
-        .select("id,title,photos,source_pages,label_evidence").single();
+        .eq("id", id)
+        .select("id,title,photos,source_pages,label_evidence,is_published").single();
       if (error) throw new Error("Unable to save the result.");
       saved = data;
     } else {
@@ -125,10 +130,11 @@ export async function POST(request: Request) {
       if (orderError) throw new Error("Unable to save the result.");
       const { data, error } = await db.from("treatment_results")
         .insert({ id, ...values, sort_order: (last?.sort_order ?? 0) + 1 })
-        .select("id,title,photos,source_pages,label_evidence").single();
+        .select("id,title,photos,source_pages,label_evidence,is_published").single();
       if (error) throw new Error("Unable to save the result.");
       saved = data;
     }
+    await recordServerAudit(request, db, editing ? "result.updated" : "result.created", "result", id);
     return Response.json({ result: asResult(saved as Record<string, unknown>) }, { headers });
   } catch (error) {
     if (uploaded.length) await db.storage.from(bucket).remove(uploaded);
@@ -147,8 +153,8 @@ export async function DELETE(request: Request) {
       return fail("Invalid result selection.", 400);
     }
     const { data: row, error: readError } = await db.from("treatment_results")
-      .select("id,title,photos,source_pages,label_evidence")
-      .eq("id", groupId).eq("is_published", true).maybeSingle();
+      .select("id,title,photos,source_pages,label_evidence,is_published")
+      .eq("id", groupId).maybeSingle();
     if (readError) return fail("Unable to load the result.", 503);
     if (!row || !Array.isArray(row.photos) || (photoIndex as number) >= row.photos.length) return fail("Result no longer exists.", 404);
     const photos = [...row.photos];
@@ -156,15 +162,41 @@ export async function DELETE(request: Request) {
     if (!photos.length) {
       const { error } = await db.from("treatment_results").update({ is_published: false, updated_at: new Date().toISOString() }).eq("id", groupId);
       if (error) return fail("Unable to remove the result.", 503);
+      await recordServerAudit(request, db, "result.unpublished", "result", groupId);
       return Response.json({ result: null, removedGroupId: groupId }, { headers });
     }
     const { data, error } = await db.from("treatment_results")
-      .update({ photos, updated_at: new Date().toISOString() })
+      .update({ photos, is_published: false, updated_at: new Date().toISOString() })
       .eq("id", groupId)
-      .select("id,title,photos,source_pages,label_evidence").single();
+      .select("id,title,photos,source_pages,label_evidence,is_published").single();
     if (error) return fail("Unable to remove the comparison.", 503);
+    await recordServerAudit(request, db, "result.updated", "result", groupId);
     return Response.json({ result: asResult(data as Record<string, unknown>), removedGroupId: groupId }, { headers });
   } catch {
     return fail("Unable to remove the result.", 503);
   }
+}
+
+export async function PATCH(request: Request) {
+  if (!(await isAdminEditorRequest(request))) return fail("Result editing is not allowed.", 403);
+  const db = database();
+  if (!db) return fail("Supabase is not configured.", 503);
+  try {
+    const body = await request.json() as { id?: unknown; publish?: unknown };
+    if (typeof body.id !== "string" || !/^[a-z0-9][a-z0-9-]{1,99}$/.test(body.id) || typeof body.publish !== "boolean")
+      return fail("Invalid result status.", 400);
+    if (body.publish) {
+      const { data: hash, error: hashError } = await db.rpc("consent_content_hash", { p_kind: "result", p_target_id: body.id });
+      if (hashError || !hash) return fail("Unable to verify result consent.", 503);
+      const { data: consent, error } = await db.from("patient_consents").select("id").eq("target_kind", "result")
+        .eq("target_id", body.id).eq("content_hash", hash).eq("status", "verified").eq("website_use", true).maybeSingle();
+      if (error || !consent) return fail("Verified signed consent is required before publishing.", 409);
+    }
+    const { data, error } = await db.from("treatment_results").update({ is_published: body.publish, updated_at: new Date().toISOString() })
+      .eq("id", body.id).select("id,title,photos,source_pages,label_evidence,is_published").maybeSingle();
+    if (error) return fail(error.code === "23514" ? "Verified signed consent is required before publishing." : "Unable to update result.", error.code === "23514" ? 409 : 503);
+    if (!data) return fail("Result not found.", 404);
+    await recordServerAudit(request, db, body.publish ? "result.published" : "result.unpublished", "result", body.id);
+    return Response.json({ result: asResult(data) }, { headers });
+  } catch { return fail("Invalid result status.", 400); }
 }
