@@ -25,3 +25,9 @@ test("Admin and Marketing see only their assigned modules", () => {
   }
   assert.equal(roleCanOpenPath("admin", "/frontdesk"), false);
 });
+
+test("the retired Patient Consent module is unavailable to every role", () => {
+  for (const role of ["superadmin", "admin", "marketing"] as const) {
+    assert.equal(roleCanOpenPath(role, `/${role}/consents`), false);
+  }
+});

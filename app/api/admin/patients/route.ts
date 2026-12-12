@@ -33,7 +33,7 @@ async function readPatients(db: Awaited<ReturnType<typeof authorize>>) {
   if (!db) throw new Error("Unauthorized");
   const { data, error } = await db.from("patients").select(PATIENT_COLUMNS).order("name", { ascending: true }).limit(1001);
   if (error) throw new Error("Unable to load patient records.");
-  const [bookings, appointments, links, photos, consents] = await Promise.all([
+  const [bookings, appointments, links, photos] = await Promise.all([
     db.from("booking_requests").select("id,first_name,last_name,phone,email,preferred_date,preferred_time,treatment,appointment_type,preferred_doctor,status,created_at")
       .order("created_at", { ascending: false }).limit(1001),
     db.from("appointments").select("id,booking_request_id,starts_at,ends_at,status,doctor_profiles(name)")
@@ -41,14 +41,11 @@ async function readPatients(db: Awaited<ReturnType<typeof authorize>>) {
     db.from("patient_booking_links").select("booking_request_id,patient_id").limit(1001),
     db.from("patient_concern_photos").select("id,patient_id,caption,uploaded_at").is("removed_at", null)
       .order("uploaded_at", { ascending: false }).limit(1001),
-    db.from("patient_consents").select("id,patient_id,target_kind,target_id,status,website_use,signed_at")
-      .order("created_at", { ascending: false }).limit(1001),
   ]);
   if (bookings.error || appointments.error) throw new Error("Unable to load booking and appointment history.");
   const missingTable = (code?: string) => code === "PGRST205" || code === "42P01";
   if (links.error && !missingTable(links.error.code)) throw new Error("Unable to load patient booking links.");
   if (photos.error && !missingTable(photos.error.code)) throw new Error("Unable to load concern photos.");
-  if (consents.error && !missingTable(consents.error.code)) throw new Error("Unable to load patient consent status.");
   const linkRows = (links.data ?? []) as PatientBookingLink[];
   return {
     patients: (data ?? []).slice(0, 1000).map((row) => asPatientRecord(row as Parameters<typeof asPatientRecord>[0])),
@@ -57,9 +54,8 @@ async function readPatients(db: Awaited<ReturnType<typeof authorize>>) {
     history: buildPatientHistory((bookings.data ?? []) as PatientBooking[],
       (appointments.data ?? []) as unknown as PatientAppointment[], linkRows),
     photos: (photos.data ?? []).slice(0, 1000),
-    consents: (consents.data ?? []).slice(0, 1000),
-    setup: { links: Boolean(links.error), photos: Boolean(photos.error), consents: Boolean(consents.error) },
-    truncated: [data, bookings.data, appointments.data, links.data, photos.data, consents.data]
+    setup: { links: Boolean(links.error), photos: Boolean(photos.error) },
+    truncated: [data, bookings.data, appointments.data, links.data, photos.data]
       .some((rows) => (rows?.length ?? 0) > 1000),
   };
 }

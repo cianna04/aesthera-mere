@@ -103,7 +103,7 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
         ? current.map((group) => group.id === saved.id ? saved : group)
         : [...current, saved]);
       closeForm();
-      setNotice("Result saved as a draft. Verify signed consent before publishing.");
+      setNotice(saved.isPublished ? "Published result updated." : "Result saved as a draft.");
       router.refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to save result.");

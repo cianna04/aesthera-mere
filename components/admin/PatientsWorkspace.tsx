@@ -13,9 +13,7 @@ import { adminRequestHeaders } from "@/lib/admin-client-access";
 
 type IconProps = SVGProps<SVGSVGElement>;
 type PatientPhoto = { id: string; patient_id: string; caption: string; uploaded_at: string };
-type ConsentSummary = { id: string; patient_id: string; target_kind: string; target_id: string;
-  status: string; website_use: boolean; signed_at: string };
-type Setup = { links: boolean; photos: boolean; consents: boolean };
+type Setup = { links: boolean; photos: boolean };
 type LoadState = "loading" | "locked" | "ready" | "error";
 
 const statusClass: Record<PatientRecord["status"], string> = {
@@ -48,14 +46,13 @@ export default function PatientsWorkspace() {
   const [bookings, setBookings] = useState<PatientBooking[]>([]);
   const [history, setHistory] = useState<PatientHistory[]>([]);
   const [photos, setPhotos] = useState<PatientPhoto[]>([]);
-  const [consents, setConsents] = useState<ConsentSummary[]>([]);
-  const [setup, setSetup] = useState<Setup>({ links: false, photos: false, consents: false });
+  const [setup, setSetup] = useState<Setup>({ links: false, photos: false });
   const [truncated, setTruncated] = useState(false);
   const [state, setState] = useState<LoadState>("loading");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All patients");
   const [selectedId, setSelectedId] = useState("");
-  const [tab, setTab] = useState<"overview" | "history" | "photos" | "consent">("overview");
+  const [tab, setTab] = useState<"overview" | "history" | "photos">("overview");
   const [editor, setEditor] = useState<"new" | string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -89,15 +86,14 @@ export default function PatientsWorkspace() {
       if (!response.ok) throw new Error("Could not load patient records.");
       const result = await response.json() as { patients: PatientRecord[]; links: PatientBookingLink[];
         bookings: PatientBooking[]; history: PatientHistory[]; photos: PatientPhoto[];
-        consents: ConsentSummary[]; setup: Setup; truncated: boolean };
-      if (![result.patients, result.links, result.bookings, result.history, result.photos, result.consents]
+        setup: Setup; truncated: boolean };
+      if (![result.patients, result.links, result.bookings, result.history, result.photos]
         .every(Array.isArray) || !result.setup) throw new Error("Invalid patient response.");
       setPatients(result.patients);
       setLinks(result.links);
       setBookings(result.bookings);
       setHistory(result.history);
       setPhotos(result.photos);
-      setConsents(result.consents);
       setSetup(result.setup);
       setTruncated(result.truncated);
       setSelectedId((current) => result.patients.some((patient) => patient.id === current) ? current : result.patients[0]?.id ?? "");
@@ -145,7 +141,6 @@ export default function PatientsWorkspace() {
   const lastVisit = completedBookings[0]?.date;
   const editingPatient = editor && editor !== "new" ? patients.find((patient) => patient.id === editor) ?? null : null;
   const selectedPhotos = selected ? photos.filter((photo) => photo.patient_id === selected.id) : [];
-  const selectedConsents = selected ? consents.filter((consent) => consent.patient_id === selected.id) : [];
   const suggestions = selected ? suggestedBookings(selected, bookings, links) : [];
   const availableBookings = bookingQuery.trim() ? bookings.filter((booking) => {
     const term = bookingQuery.trim().toLowerCase();
@@ -299,7 +294,7 @@ export default function PatientsWorkspace() {
                 <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#344b38] font-seasons text-lg text-white">{initials(selected.name)}</span><span><h2 className="font-seasons text-2xl text-[#2e4433]">{selected.name}</h2><small className="font-montserrat text-[8px] text-[#8b918b]">{selected.id}</small></span></div><span className={`rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase ${statusClass[selected.status]}`}>{selected.status}</span></div>
                 <div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => setEditor(selected.id)} className="min-h-10 flex-1 rounded-full border border-[#344c38]/20 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em]">Edit patient</button><Link href={workspaceHref("/admin/appointments")} className="min-h-10 flex-1 rounded-full bg-[#344c38] px-3 py-3 text-center font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-white">View appointments</Link>{selected.status !== "Inactive" && <button type="button" onClick={() => setArchiveConfirm(true)} className="min-h-9 rounded-full px-3 font-montserrat text-[8px] text-[#8d4a40] underline">Archive</button>}</div>
                 {archiveConfirm && <div className="mt-3 rounded-xl border border-[#9a4d42]/20 bg-white p-3 font-montserrat text-[9px]"><p>Archive this patient? Their record and booking links will remain available.</p><div className="mt-2 flex gap-3"><button type="button" onClick={() => void archivePatient()} disabled={saving} className="font-bold text-[#8d4a40]">Confirm archive</button><button type="button" onClick={() => setArchiveConfirm(false)}>Cancel</button></div></div>}
-                <div className="mt-5 flex rounded-full bg-[#e9ebe5] p-1">{(["overview", "history", "photos", "consent"] as const).map((name) => <button key={name} type="button" onClick={() => setTab(name)} className={`min-h-9 flex-1 rounded-full px-1 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] ${tab === name ? "bg-white text-[#405b45] shadow-sm" : "text-[#8b918b]"}`}>{name}</button>)}</div>
+                <div className="mt-5 flex rounded-full bg-[#e9ebe5] p-1">{(["overview", "history", "photos"] as const).map((name) => <button key={name} type="button" onClick={() => setTab(name)} className={`min-h-9 flex-1 rounded-full px-1 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] ${tab === name ? "bg-white text-[#405b45] shadow-sm" : "text-[#8b918b]"}`}>{name}</button>)}</div>
                 {tab === "overview" && <div className="mt-5"><dl className="grid gap-2 sm:grid-cols-2">{[["Phone", selected.phone || "Not provided"], ["Email", selected.email || "Not provided"], ["Birthday", dateLabel(selected.birthday)], ["Source", selected.source || "Not provided"], ["First visit", dateLabel(firstVisit)], ["Last visit", dateLabel(lastVisit)]].map(([label, value]) => <div key={label} className="rounded-2xl bg-white/75 p-4"><dt className="font-montserrat text-[7px] font-semibold uppercase tracking-[0.1em] text-[#9a9f99]">{label}</dt><dd className="mt-2 break-words font-montserrat text-[9px] font-semibold leading-4 text-[#405047]">{value}</dd></div>)}</dl><div className="mt-3 rounded-2xl bg-[#e7e5dc] p-4"><p className="font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#7f817b]">Clinic note</p><p className="mt-2 whitespace-pre-wrap font-montserrat text-[9px] leading-5 text-[#59625b]">{selected.notes || "No clinic note added."}</p></div></div>}
                 {tab === "history" && <div className="mt-5 space-y-5">
                   <section><h3 className="font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#667068]">Visit history · {completedBookings.length}</h3><div className="mt-3 space-y-3">{completedBookings.length ? completedBookings.map((booking) => <History key={booking.id} date={dateLabel(booking.date)} title={booking.treatment || "Treatment"} detail={`${booking.doctor || "Not assigned"} · ${booking.id}`} />) : <p className="font-montserrat text-[9px] text-[#8a9089]">No completed visits yet.</p>}</div></section>
@@ -309,7 +304,6 @@ export default function PatientsWorkspace() {
                   {!!selectedBookings.length && <section><h3 className="font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#667068]">Linked bookings</h3><div className="mt-2 space-y-2">{selectedBookings.map((booking) => <div key={booking.id} className="flex justify-between gap-2 rounded-xl bg-white p-3 font-montserrat text-[8px]"><span>{booking.id}</span><button type="button" disabled={saving} onClick={() => void changeLink(booking.bookingRequestId, "unlink")} className="text-[#8d4a40] underline">Unlink</button></div>)}</div></section>}
                 </div>}
                 {tab === "photos" && <div className="mt-5 space-y-3">{setup.photos ? <p className="font-montserrat text-[9px] text-[#8d4a40]">Concern photos need database setup before upload.</p> : <><label className="block font-montserrat text-[9px]">Concern photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} className="mt-2 block w-full" /></label><input value={photoCaption} onChange={(event) => setPhotoCaption(event.target.value)} maxLength={200} placeholder="Photo caption (optional)" className="min-h-10 w-full rounded-xl border border-[#334b39]/15 p-2 font-montserrat text-[9px]" /><button type="button" disabled={!photoFile || saving} onClick={() => void uploadPhoto()} className="rounded-full bg-[#344c38] px-4 py-2 font-montserrat text-[9px] text-white disabled:opacity-50">Upload privately</button></>}{selectedPhotos.map((photo) => <figure key={photo.id} className="rounded-xl bg-white p-3"><Image src={`/api/admin/patients/photos?id=${encodeURIComponent(photo.id)}`} alt={photo.caption || "Patient concern photo"} width={360} height={260} unoptimized className="h-auto w-full rounded-lg object-contain" /><figcaption className="mt-2 flex justify-between gap-2 font-montserrat text-[8px]"><span>{photo.caption || dateLabel(photo.uploaded_at)}</span><button type="button" disabled={saving} onClick={() => void removePhoto(photo.id)} className="text-[#8d4a40] underline">Remove</button></figcaption></figure>)}{!selectedPhotos.length && <p className="font-montserrat text-[9px] text-[#8a9089]">No concern photos uploaded.</p>}</div>}
-                {tab === "consent" && <div className="mt-5 space-y-3">{setup.consents ? <p className="font-montserrat text-[9px] text-[#8d4a40]">Consent records need database setup.</p> : selectedConsents.length ? selectedConsents.map((consent) => <div key={consent.id} className="rounded-xl bg-white p-3 font-montserrat text-[9px]"><p className="font-semibold">{consent.target_kind} · {consent.status}</p><p className="mt-1">Signed: {dateLabel(consent.signed_at)} · Website use: {consent.website_use ? "Yes" : "No"}</p></div>) : <p className="font-montserrat text-[9px] text-[#8a9089]">No verified consent recorded. Do not publish patient content without valid consent.</p>}<Link href={workspaceHref("/admin/consents")} className="inline-block font-montserrat text-[9px] text-[#344c38] underline">Manage consent</Link></div>}
               </> : <p className="font-seasons text-xl">Select a patient record</p>}
             </aside>
           </div>

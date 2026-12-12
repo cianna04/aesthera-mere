@@ -100,7 +100,7 @@ export default function Results({ results }: { results: HomeResult[] }) {
           </h2>
 
           <p data-motion="text" data-motion-delay="100" className="mt-3 font-montserrat text-sm text-[#80755F]">
-            Before-and-after highlights shared with signed patient consent.
+            Explore selected before-and-after results.
           </p>
         </div>
 

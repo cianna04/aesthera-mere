@@ -5,7 +5,6 @@ import type { ComponentType } from "react";
 import Appointments from "@/app/admin/appointments/page";
 import Calendar from "@/app/admin/calendar/page";
 import Patients from "@/app/admin/patients/page";
-import Consents from "@/app/admin/consents/page";
 import Homepage from "@/app/admin/homepage/page";
 import Doctors from "@/app/admin/doctors/page";
 import Treatments from "@/app/admin/treatments/page";
@@ -20,7 +19,7 @@ import AuditLogs from "@/app/admin/audit-logs/page";
 import Overview from "@/app/admin/page";
 
 const pages: Record<string, ComponentType> = {
-  overview: Overview, appointments: Appointments, calendar: Calendar, patients: Patients, consents: Consents, homepage: Homepage,
+  overview: Overview, appointments: Appointments, calendar: Calendar, patients: Patients, homepage: Homepage,
   doctors: Doctors, treatments: Treatments, promotions: Promotions, results: Results,
   testimonials: Testimonials, content: Content, reports: Reports,
   users: Users, settings: Settings, "audit-logs": AuditLogs,

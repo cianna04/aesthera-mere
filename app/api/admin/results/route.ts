@@ -185,16 +185,9 @@ export async function PATCH(request: Request) {
     const body = await request.json() as { id?: unknown; publish?: unknown };
     if (typeof body.id !== "string" || !/^[a-z0-9][a-z0-9-]{1,99}$/.test(body.id) || typeof body.publish !== "boolean")
       return fail("Invalid result status.", 400);
-    if (body.publish) {
-      const { data: hash, error: hashError } = await db.rpc("consent_content_hash", { p_kind: "result", p_target_id: body.id });
-      if (hashError || !hash) return fail("Unable to verify result consent.", 503);
-      const { data: consent, error } = await db.from("patient_consents").select("id").eq("target_kind", "result")
-        .eq("target_id", body.id).eq("content_hash", hash).eq("status", "verified").eq("website_use", true).maybeSingle();
-      if (error || !consent) return fail("Verified signed consent is required before publishing.", 409);
-    }
     const { data, error } = await db.from("treatment_results").update({ is_published: body.publish, updated_at: new Date().toISOString() })
       .eq("id", body.id).select("id,title,photos,source_pages,label_evidence,is_published").maybeSingle();
-    if (error) return fail(error.code === "23514" ? "Verified signed consent is required before publishing." : "Unable to update result.", error.code === "23514" ? 409 : 503);
+    if (error) return fail("Unable to update result.", 503);
     if (!data) return fail("Result not found.", 404);
     await recordServerAudit(request, db, body.publish ? "result.published" : "result.unpublished", "result", body.id);
     return Response.json({ result: asResult(data) }, { headers });
