@@ -9,6 +9,7 @@ import WebsiteAssistant from "@/components/WebsiteAssistant";
 import PageTransition from "@/components/PageTransition";
 import Footer from "@/components/Footer";
 import { getPublicBookingTreatments, getPublicTreatmentNavigation } from "@/lib/public-content";
+import { getDoctorProfiles } from "@/lib/doctors";
 
 const montserrat = localFont({
   src: "../public/fonts/Montserrat-Latin.woff2",
@@ -31,8 +32,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [treatmentOptions, treatmentNavigation] = await Promise.all([
-    getPublicBookingTreatments(), getPublicTreatmentNavigation(),
+  const [treatmentOptions, treatmentNavigation, doctors] = await Promise.all([
+    getPublicBookingTreatments(), getPublicTreatmentNavigation(), getDoctorProfiles(),
   ]);
   return (
     <html
@@ -41,7 +42,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       data-scroll-behavior="smooth"
       className={`${montserrat.variable} ${seasons.variable} h-full antialiased`}
     >
-      <body className="min-h-screen flex flex-col"><BookingProvider treatmentOptions={treatmentOptions}><TreatmentsMenuProvider categories={treatmentNavigation}><PageTransition footer={<Footer />}>{children}</PageTransition><Suspense fallback={null}><WebsiteAssistant /></Suspense></TreatmentsMenuProvider></BookingProvider></body>
+      <body className="min-h-screen flex flex-col"><BookingProvider treatmentOptions={treatmentOptions} doctors={doctors.map(({ id, name, shortName, weeklySchedule, scheduleVerified, leaveStartDate, leaveEndDate }) => ({ id, name, shortName, weeklySchedule, scheduleVerified, leaveStartDate, leaveEndDate }))}><TreatmentsMenuProvider categories={treatmentNavigation}><PageTransition footer={<Footer />}>{children}</PageTransition><Suspense fallback={null}><WebsiteAssistant /></Suspense></TreatmentsMenuProvider></BookingProvider></body>
     </html>
   );
 }

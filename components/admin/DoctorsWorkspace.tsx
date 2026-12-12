@@ -9,6 +9,14 @@ import type { DoctorPageProfile } from "@/data/doctor-page";
 import type { DoctorProfile, DoctorProfileInput } from "@/types/doctor";
 
 type Props = { initialDoctors: DoctorProfile[] };
+const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+function editableWeeklySchedule(schedule: DoctorProfile["weeklySchedule"]): DoctorProfile["weeklySchedule"] {
+  return weekdays.map((day) => {
+    const saved = schedule.find((item) => item.day.toLowerCase() === day.toLowerCase());
+    return saved ? { ...saved, day } : { day, enabled: false, startTime: "", endTime: "" };
+  });
+}
 
 const emptyForm: DoctorProfileInput = {
   slug: "",
@@ -58,6 +66,8 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
   const [doctorPendingDelete, setDoctorPendingDelete] = useState<DoctorProfile | null>(null);
   const [availabilityDoctor, setAvailabilityDoctor] = useState<DoctorProfile | null>(null);
   const [workingSchedule, setWorkingSchedule] = useState<DoctorProfile["weeklySchedule"]>([]);
+  const [workingHoursEdited, setWorkingHoursEdited] = useState(false);
+  const [scheduleVerified, setScheduleVerified] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date(2026, 10, 1));
   const [leaveStartDate, setLeaveStartDate] = useState("");
   const [leaveEndDate, setLeaveEndDate] = useState("");
@@ -202,13 +212,17 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
   function openAvailability(doctor: DoctorProfile) {
     setNotice("");
     setAvailabilityDoctor(doctor);
-    setWorkingSchedule(doctor.weeklySchedule);
+    setWorkingSchedule(editableWeeklySchedule(doctor.weeklySchedule));
+    setWorkingHoursEdited(false);
+    setScheduleVerified(doctor.scheduleVerified === true);
     setLeaveStartDate(doctor.leaveStartDate ?? "");
     setLeaveEndDate(doctor.leaveEndDate ?? "");
     setCalendarMonth(new Date());
   }
 
   function updateWorkingDay(day: string, changes: Partial<DoctorProfile["weeklySchedule"][number]>) {
+    setWorkingHoursEdited(true);
+    setScheduleVerified(false);
     setWorkingSchedule((current) => current.map((item) => item.day === day ? { ...item, ...changes } : item));
   }
 
@@ -218,12 +232,21 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
       setNotice("Please select a valid leave date range, or clear both dates.");
       return;
     }
+    if (workingSchedule.some((day) => day.enabled && (!day.startTime || !day.endTime || day.endTime <= day.startTime))) {
+      setNotice("Set a start and end time for each working day. The end time must be later.");
+      return;
+    }
+    if (scheduleVerified && !workingSchedule.some((day) => day.enabled)) {
+      setNotice("Set at least one working day before verifying this schedule.");
+      return;
+    }
     setSaving(true);
     try {
       const response = await fetch("/api/admin/doctors", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: availabilityDoctor.id, doctor: {
-          ...availabilityDoctor, weeklySchedule: workingSchedule,
+          ...availabilityDoctor, weeklySchedule: workingHoursEdited ? workingSchedule : availabilityDoctor.weeklySchedule,
+          scheduleVerified,
           leaveStartDate: leaveStartDate || null, leaveEndDate: leaveEndDate || null,
         } }),
       });
@@ -392,6 +415,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
 
             <div className="mt-7">
               <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.12em] text-[#4c5534]">Weekly working hours</h3>
+              <p className="mt-2 font-montserrat text-[10px] leading-5 text-[#80755f]">Turn on a day and enter its hours. Days without saved hours start as off.</p>
               <div className="mt-3 divide-y divide-[#334b39]/10 border-y border-[#334b39]/10">
                 {workingSchedule.map((day) => (
                   <div key={day.day} className="grid items-center gap-3 py-3 sm:grid-cols-[110px_80px_1fr_1fr]">
@@ -402,6 +426,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                   </div>
                 ))}
               </div>
+              <label className="mt-4 flex items-start gap-3 rounded-xl bg-[#f5f1e7] p-4 font-montserrat text-[10px] leading-5 text-[#4c5534]"><input type="checkbox" checked={scheduleVerified} onChange={(event) => setScheduleVerified(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[#4c5534]" />I have verified these working hours. Show doctor-specific preferred times on the website.</label>
             </div>
 
             <div className="mt-8">

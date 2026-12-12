@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
 import { parseBookingRequest } from "../lib/booking-request.ts";
+// @ts-expect-error Node's TypeScript test runner requires the explicit extension.
+import { preferredSlotsForDoctor } from "../lib/booking-availability.ts";
 
 const valid = {
   firstName: "Maria", lastName: "Reyes", phone: "+63 917 123 4567",
@@ -32,5 +34,22 @@ test("requires consent and a selected treatment for treatment bookings", () => {
 
 test("rejects unsupported time slots and oversized notes", () => {
   assert.equal(parseBookingRequest({ ...valid, time: "9:00 PM" }, now), null);
+  assert.equal(parseBookingRequest({ ...valid, doctor: "Dr. Dan", time: "9:30 AM" }, now)?.time, "9:30 AM");
+  assert.equal(parseBookingRequest({ ...valid, doctor: "Dr. Dan", time: "9:15 AM" }, now), null);
   assert.equal(parseBookingRequest({ ...valid, notes: "x".repeat(2001) }, now), null);
+});
+
+test("doctor time choices follow saved weekdays, hours, and leave", () => {
+  const doctor = {
+    id: "doctor-1", name: "Dr. Daniel", shortName: "Dr. Dan",
+    scheduleVerified: true,
+    weeklySchedule: [{ day: "Monday", enabled: true, startTime: "10:00", endTime: "12:00" }],
+    leaveStartDate: null, leaveEndDate: null,
+  };
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", doctor), ["10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM"]);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, weeklySchedule: [{ day: "Monday", enabled: true, startTime: "09:00", endTime: "10:00" }] }), ["9:00 AM", "9:30 AM"]);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-15", doctor), []);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, leaveStartDate: "2026-12-14", leaveEndDate: "2026-12-15" }), []);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, weeklySchedule: [] }), []);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, scheduleVerified: false }), []);
 });

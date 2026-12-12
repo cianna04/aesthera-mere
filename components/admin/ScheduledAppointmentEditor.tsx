@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { adminRequestHeaders } from "@/lib/admin-client-access";
 import type { WebsiteBookingRequest } from "@/lib/admin-booking-requests";
+import { preferredTime24 } from "@/lib/admin-calendar-requests";
+import { APPOINTMENTS_CHANGE_EVENT } from "@/lib/appointment-data";
 import { scheduledDateManila, scheduledTimeManila, type ScheduledAppointment } from "@/lib/admin-scheduling";
 
 type Doctor = { id: string; name: string };
@@ -11,7 +13,7 @@ const input = "min-h-10 w-full rounded-xl border border-[#334b39]/15 bg-white px
 
 export default function ScheduledAppointmentEditor({ request, appointment, doctors, onSaved }: Props) {
   const [date, setDate] = useState(appointment ? scheduledDateManila(appointment.starts_at) : request.preferred_date);
-  const [startTime, setStartTime] = useState(appointment ? scheduledTimeManila(appointment.starts_at) : request.preferred_time);
+  const [startTime, setStartTime] = useState(appointment ? scheduledTimeManila(appointment.starts_at) : preferredTime24(request.preferred_time) ?? "");
   const [endTime, setEndTime] = useState(appointment ? scheduledTimeManila(appointment.ends_at) : "");
   const [doctorId, setDoctorId] = useState(appointment?.doctor_id ?? "");
   const [busy, setBusy] = useState(false);
@@ -24,7 +26,7 @@ export default function ScheduledAppointmentEditor({ request, appointment, docto
   useEffect(() => {
     queueMicrotask(() => {
       setDate(appointment ? scheduledDateManila(appointment.starts_at) : request.preferred_date);
-      setStartTime(appointment ? scheduledTimeManila(appointment.starts_at) : request.preferred_time);
+      setStartTime(appointment ? scheduledTimeManila(appointment.starts_at) : preferredTime24(request.preferred_time) ?? "");
       setEndTime(appointment ? scheduledTimeManila(appointment.ends_at) : "");
       setDoctorId(appointment?.doctor_id ?? "");
     });
@@ -44,6 +46,7 @@ export default function ScheduledAppointmentEditor({ request, appointment, docto
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not save the appointment.");
       await onSaved();
+      window.dispatchEvent(new Event(APPOINTMENTS_CHANGE_EVENT));
       setNotice(method === "POST" ? "Appointment saved. Calendar uses the confirmed schedule." : "Appointment status updated.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not save the appointment.");

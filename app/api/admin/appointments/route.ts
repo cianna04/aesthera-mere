@@ -1,6 +1,7 @@
 import { authorizeBookingAdmin } from "@/lib/admin-booking-auth";
 import { parseCalendarRange } from "@/lib/admin-calendar-requests";
 import { APPOINTMENT_COLUMNS, parseAppointmentTransition, parseManilaSchedule } from "@/lib/admin-scheduling";
+import { doctorScheduleError, type SchedulingDoctor } from "@/lib/admin-doctor-availability";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const fail = (message: string, status: number) => Response.json({ error: message }, { status, headers });
@@ -62,6 +63,16 @@ export async function POST(request: Request) {
     if (!db) return fail("Unauthorized.", 401);
     const parsed = parseManilaSchedule(await readBody(request));
     if (!parsed) return fail("Invalid appointment details.", 400);
+    if (Date.parse(parsed.startsAt) <= Date.now()) return fail("Choose a future appointment time.", 400);
+    if (parsed.doctorId) {
+      const { data: doctor, error: doctorError } = await db.from("doctor_profiles")
+        .select("leave_start_date,leave_end_date,schedule_verified,weekly_schedule")
+        .eq("id", parsed.doctorId).eq("is_published", true).maybeSingle();
+      if (doctorError) return fail("Unable to check doctor availability.", 503);
+      if (!doctor) return fail("Doctor is unavailable", 409);
+      const unavailable = doctorScheduleError(doctor as SchedulingDoctor, parsed.startsAt, parsed.endsAt);
+      if (unavailable) return fail(unavailable, 409);
+    }
     const { data, error } = await db.rpc("admin_schedule_appointment", {
       p_request_id: parsed.requestId, p_doctor_id: parsed.doctorId,
       p_starts_at: parsed.startsAt, p_ends_at: parsed.endsAt,

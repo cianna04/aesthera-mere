@@ -19,11 +19,13 @@ export type ScheduledAppointment = {
     preferred_doctor: string | null;
     preferred_date: string;
     preferred_time: string;
+    phone: string;
+    email: string;
   } | null;
   doctor_profiles?: { name: string } | null;
 };
 
-export const APPOINTMENT_COLUMNS = "id,booking_request_id,doctor_id,starts_at,ends_at,status,created_at,updated_at,booking_requests(id,first_name,last_name,appointment_type,treatment,preferred_doctor,preferred_date,preferred_time),doctor_profiles(name)";
+export const APPOINTMENT_COLUMNS = "id,booking_request_id,doctor_id,starts_at,ends_at,status,created_at,updated_at,booking_requests(id,first_name,last_name,appointment_type,treatment,preferred_doctor,preferred_date,preferred_time,phone,email),doctor_profiles(name)";
 
 const dateTime = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

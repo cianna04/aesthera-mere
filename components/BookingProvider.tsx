@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import BookingModal from "@/components/BookingModal";
 import type { BookingTreatmentOption } from "@/lib/public-content";
+import type { BookingDoctor } from "@/lib/booking-availability";
 
 type BookingContextValue = {
   openBooking: (initialTreatment?: string, initialDoctor?: string) => void;
@@ -11,7 +12,7 @@ type BookingContextValue = {
 
 const BookingContext = createContext<BookingContextValue | null>(null);
 
-export function BookingProvider({ children, treatmentOptions }: { children: ReactNode; treatmentOptions: BookingTreatmentOption[] }) {
+export function BookingProvider({ children, treatmentOptions, doctors }: { children: ReactNode; treatmentOptions: BookingTreatmentOption[]; doctors: BookingDoctor[] }) {
   const [open, setOpen] = useState(false);
   const [initialTreatment, setInitialTreatment] = useState("");
   const [initialDoctor, setInitialDoctor] = useState("");
@@ -26,7 +27,7 @@ export function BookingProvider({ children, treatmentOptions }: { children: Reac
   return (
     <BookingContext.Provider value={value}>
       {children}
-      {open && <BookingModal onClose={closeBooking} initialTreatment={initialTreatment} initialDoctor={initialDoctor} treatmentOptions={treatmentOptions} />}
+      {open && <BookingModal onClose={closeBooking} initialTreatment={initialTreatment} initialDoctor={initialDoctor} treatmentOptions={treatmentOptions} doctorOptions={doctors} />}
     </BookingContext.Provider>
   );
 }

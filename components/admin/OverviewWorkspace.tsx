@@ -2,218 +2,82 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRightIcon } from "@/components/Icons";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
-import AppointmentEditor from "@/components/admin/AppointmentEditor";
+import { useEffect, useMemo, useState } from "react";
+import { preferredTime24 } from "@/lib/admin-calendar-requests";
 import { clinicWorkspaceHref } from "@/lib/admin-role-access";
-import { linkPatientBookings } from "@/components/admin/patientLinks";
-import { listAppointmentRecords, saveAppointmentRecords } from "@/lib/appointment-data";
-import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
-import type { AppointmentCore } from "@/types/clinic";
+import { scheduledDateManila, scheduledTimeManila, type ScheduledAppointment } from "@/lib/admin-scheduling";
+import type { WebsiteBookingRequest } from "@/lib/admin-booking-requests";
 
-type Status = "Pending" | "Confirmed" | "Completed";
-type Appointment = Omit<AppointmentCore, "status"> & { status: Status; [key: string]: unknown };
-type PromoSummary = { id: string; title: string; badge: string };
-type Props = { treatmentCount: number; categoryCount: number; resultCount: number; promos: PromoSummary[]; promoCount: number };
-type IconProps = SVGProps<SVGSVGElement>;
-
-const seedAppointments: Appointment[] = [
-  { id: "APT-1024", time: "09:00", client: "Sofia Reyes", treatment: "Oxy Radiance Facial", doctor: "Dr. Raine", status: "Confirmed" },
-  { id: "APT-1025", time: "10:30", client: "Bianca Lim", treatment: "Skin consultation", doctor: "Dr. Dan", status: "Confirmed" },
-  { id: "APT-1026", time: "13:00", client: "Mika Santos", treatment: "Thera JuveLook", doctor: "Dr. Raine", status: "Pending" },
-  { id: "APT-1027", time: "14:30", client: "Claire Yu", treatment: "Ultraformer MPT", doctor: "Dr. Dan", status: "Confirmed" },
-  { id: "APT-1028", time: "16:00", client: "Andrea Cruz", treatment: "Aqua Reset Facial", doctor: "Dr. Raine", status: "Pending" },
-];
-const chartDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function Icon({ children, ...props }: IconProps) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" {...props}>{children}</svg>;
-}
-
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "AP";
-}
-
-function displayTime(value: string) {
-  const [hours, minutes] = value.split(":").map(Number);
-  return { time: `${hours % 12 || 12}:${String(minutes).padStart(2, "0")}`, period: hours >= 12 ? "PM" : "AM" };
-}
-
-function manilaDateKey() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
-}
-
-function auditFailure(events: NewAdminAuditEntry[]) {
-  try { recordAdminAuditEntries(events); return ""; }
-  catch (error) { return ` Audit history could not be updated: ${error instanceof Error ? error.message : "unknown storage error"}`; }
-}
+type Promo = { id: string; title: string; badge: string };
+type Props = { treatmentCount: number; categoryCount: number; resultCount: number; promos: Promo[]; promoCount: number };
+type Entry = { id: string; date: string; time: string; name: string; service: string; doctor: string; status: string };
+const dateKey = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+const timeLabel = (value: string) => {
+  if (!value) return "Time pending";
+  const [hour, minute] = value.split(":").map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
+};
 
 export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount }: Props) {
   const pathname = usePathname();
-  const workspaceHref = (href: string) => clinicWorkspaceHref(href, pathname);
-  const [appointments, setAppointments] = useState(() => linkPatientBookings(seedAppointments));
-  const [hydrated, setHydrated] = useState(false);
-  const [formOpen, setFormOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
+  const appointmentsHref = clinicWorkspaceHref("/admin/appointments", pathname);
+  const [appointments, setAppointments] = useState<ScheduledAppointment[]>([]);
+  const [requests, setRequests] = useState<WebsiteBookingRequest[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const today = dateKey(new Date());
 
   useEffect(() => {
-    queueMicrotask(() => { void (async () => {
+    const controller = new AbortController();
+    async function load() {
       try {
-        const saved = await listAppointmentRecords();
-        if (saved) setAppointments(linkPatientBookings(saved as Appointment[]));
-      } catch { /* Keep the sample schedule when browser storage is unavailable. */ }
-      setHydrated(true);
-    })(); });
+        const [scheduledResponse, requestsResponse] = await Promise.all([
+          fetch("/api/admin/appointments", { cache: "no-store", signal: controller.signal }),
+          fetch("/api/admin/booking-requests", { cache: "no-store", signal: controller.signal }),
+        ]);
+        if (!scheduledResponse.ok || !requestsResponse.ok) throw new Error("The live schedule is unavailable.");
+        const scheduled = await scheduledResponse.json() as { appointments?: ScheduledAppointment[]; truncated?: boolean };
+        const bookings = await requestsResponse.json() as { requests?: WebsiteBookingRequest[]; truncated?: boolean };
+        if (!Array.isArray(scheduled.appointments) || !Array.isArray(bookings.requests) || scheduled.truncated || bookings.truncated) throw new Error("Incomplete schedule response.");
+        if (!controller.signal.aborted) {
+          setAppointments(scheduled.appointments);
+          setRequests(bookings.requests);
+          setState("ready");
+        }
+      } catch { if (!controller.signal.aborted) setState("error"); }
+    }
+    void load();
+    return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    void saveAppointmentRecords(appointments).catch(() => { /* The overview still works for the current session without storage. */ });
-  }, [appointments, hydrated]);
-
-  useEffect(() => {
-    if (!formOpen && !selectedId) return;
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setFormOpen(false); setSelectedId(null); } };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [formOpen, selectedId]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 2800);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
-  const selected = appointments.find((item) => item.id === selectedId) ?? null;
-  const currentAppointments = useMemo(() => appointments.filter((item) => !item.date || item.date === manilaDateKey()), [appointments]);
-  const pendingCount = currentAppointments.filter((item) => item.status === "Pending").length;
-  const confirmedCount = currentAppointments.filter((item) => item.status === "Confirmed").length;
-  const sortedAppointments = useMemo(() => [...currentAppointments].sort((a, b) => a.time.localeCompare(b.time)), [currentAppointments]);
-  const currentMonth = manilaDateKey().slice(0, 7);
-  const monthlyPatients = new Set(appointments.filter((item) => item.date?.startsWith(currentMonth)).map((item) => item.patientId ?? item.client.trim().toLowerCase())).size;
-  const manilaToday = new Date(`${manilaDateKey()}T12:00:00+08:00`);
-  const weekday = (manilaToday.getUTCDay() + 6) % 7;
-  const weekStart = new Date(manilaToday.getTime() - weekday * 86400000);
-  const weekDates = chartDays.map((_, index) => new Date(weekStart.getTime() + index * 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }));
-  const weeklyCounts = weekDates.map((date) => appointments.filter((item) => item.date === date).length);
-  const weeklyTotal = weeklyCounts.reduce((sum, count) => sum + count, 0);
-  const chartValues = weeklyCounts.map((count) => count ? Math.max(12, count / Math.max(...weeklyCounts, 1) * 100) : 2);
-  const today = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "long", month: "long", day: "numeric" }).format(new Date());
-
-  function saveAppointment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const client = String(data.get("client") ?? "").trim();
-    const next: Appointment = {
-      id: `APT-${Date.now().toString().slice(-6)}`,
-      date: String(data.get("date") ?? manilaDateKey()), time: String(data.get("time") ?? "09:00"), client,
-      treatment: String(data.get("treatment") ?? "Consultation"),
-      doctor: String(data.get("doctor") ?? "Dr. Raine"), type: String(data.get("type") ?? "Treatment"), consultationType: String(data.get("type")) === "Consultation" ? String(data.get("consultationType")) : undefined,
-      source: String(data.get("source") ?? "Walk-in"), phone: String(data.get("phone") ?? "").trim(),
-      email: String(data.get("email") ?? "").trim(), note: String(data.get("note") ?? "").trim(), status: "Pending",
-    };
-    const auditWarning = auditFailure([{
-      action: "Created booking",
-      category: "Appointments",
-      recordId: next.id,
-      summary: `Created a booking for ${client}.`,
-    }]);
-    setAppointments((current) => linkPatientBookings([...current, next]));
-    setFormOpen(false);
-    setSelectedId(next.id);
-    setNotice(`${client} was added to the schedule.${auditWarning}`);
-  }
-
-  function updateStatus(status: Status) {
-    if (!selected) return;
-    if (selected.status === status) return;
-    const auditWarning = auditFailure([{
-      action: "Changed booking status",
-      category: "Appointments",
-      recordId: selected.id,
-      summary: `Changed status from ${selected.status} to ${status}.`,
-    }]);
-    setAppointments((current) => current.map((item) => item.id === selected.id ? { ...item, status } : item));
-    setNotice(`${selected.client} is now ${status.toLowerCase()}.${auditWarning}`);
-  }
-
-  function removeSelected() {
-    if (!selected) return;
-    const auditWarning = auditFailure([{
-      action: "Deleted booking",
-      category: "Appointments",
-      recordId: selected.id,
-      summary: `Removed the booking for ${selected.client}.`,
-    }]);
-    setAppointments((current) => current.filter((item) => item.id !== selected.id));
-    setSelectedId(null);
-    setNotice(`${selected.client} was removed from the schedule.${auditWarning}`);
-  }
-
-  function viewAppointment(id: string) {
-    const appointment = appointments.find((item) => item.id === id);
-    if (!appointment) return;
-    const auditWarning = auditFailure([{
-      action: "Viewed booking",
-      category: "Appointments",
-      recordId: appointment.id,
-      summary: `Opened appointment details for ${appointment.client}.`,
-    }]);
-    if (auditWarning) setNotice(auditWarning.trim());
-    setSelectedId(id);
-  }
-
+  const entries = useMemo<Entry[]>(() => [
+    ...appointments.map((item) => ({ id: item.id, date: scheduledDateManila(item.starts_at), time: scheduledTimeManila(item.starts_at),
+      name: `${item.booking_requests?.first_name ?? ""} ${item.booking_requests?.last_name ?? ""}`.trim() || "Patient",
+      service: item.booking_requests?.treatment ?? item.booking_requests?.appointment_type ?? "Appointment",
+      doctor: item.doctor_profiles?.name ?? "Not assigned", status: item.status })),
+    ...requests.filter((item) => item.status === "pending").map((item) => ({ id: item.id, date: item.preferred_date,
+      time: preferredTime24(item.preferred_time) ?? "", name: `${item.first_name} ${item.last_name}`,
+      service: item.treatment ?? item.appointment_type, doctor: item.preferred_doctor ?? "No preference", status: "pending request" })),
+  ], [appointments, requests]);
+  const todayEntries = entries.filter((item) => item.date === today).sort((a, b) => a.time.localeCompare(b.time));
+  const monthPatients = new Set(appointments.filter((item) => scheduledDateManila(item.starts_at).startsWith(today.slice(0, 7))).map((item) => item.booking_request_id)).size;
+  const weekday = (new Date(`${today}T12:00:00+08:00`).getUTCDay() + 6) % 7;
+  const weekStart = new Date(new Date(`${today}T12:00:00+08:00`).getTime() - weekday * 86_400_000);
+  const weekDates = Array.from({ length: 7 }, (_, index) => dateKey(new Date(weekStart.getTime() + index * 86_400_000)));
+  const weekCounts = weekDates.map((date) => appointments.filter((item) => scheduledDateManila(item.starts_at) === date).length);
+  const weekTotal = weekCounts.reduce((sum, count) => sum + count, 0);
   const metrics = [
-    { label: "Today’s appointments", value: currentAppointments.length, trend: "Today", href: "#appointments", icon: <Icon><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></Icon> },
-    { label: "Booked patients this month", value: monthlyPatients, trend: "Local schedule", href: workspaceHref("/admin/patients"), icon: <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /></Icon> },
-    { label: "Treatment catalog", value: treatmentCount, trend: `${categoryCount} categories`, href: "#catalog", icon: <Icon><path d="M12 3v18M3 12h18" /><circle cx="12" cy="12" r="9" /></Icon> },
-    { label: "Active promotions", value: promoCount, trend: "Live", href: "/promos", icon: <Icon><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7M2 7h20v5H2zM12 7v14" /></Icon> },
-  ];
+    ["Today’s schedule", todayEntries.length, "Live", "#appointments"],
+    ["Booked patients this month", monthPatients, "Supabase", appointmentsHref],
+    ["Treatment catalog", treatmentCount, `${categoryCount} categories`, "#catalog"],
+    ["Active promotions", promoCount, "Live", "/promos"],
+  ] as const;
 
-  return (
-    <main className="px-5 pb-16 pt-7 sm:px-8 lg:px-10 lg:pt-10">
-      <div className="mx-auto max-w-[1460px]">
-        <section className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-          <div><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">{today}</p><h1 className="font-seasons mt-2 text-[clamp(2.25rem,4vw,3.5rem)] leading-none tracking-[-0.025em] text-[#2e4433]">Good morning, Aesthera.</h1></div>
-          <button type="button" onClick={() => setFormOpen(true)} className="inline-flex w-fit items-center gap-2 rounded-full bg-[#344c38] px-5 py-3 font-montserrat text-[10px] font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_30px_-14px_rgba(42,66,47,0.75)] transition-transform hover:-translate-y-0.5"><Icon className="h-4 w-4"><path d="M12 5v14M5 12h14" /></Icon>New appointment</button>
-        </section>
-
-        <section aria-label="Clinic overview" className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {metrics.map((metric) => <Link key={metric.label} href={metric.href} className="group rounded-[22px] border border-[#334b39]/10 bg-white/75 p-5 shadow-[0_12px_35px_-28px_rgba(35,54,40,0.45)] backdrop-blur transition-transform hover:-translate-y-1 sm:p-6"><div className="flex items-start justify-between gap-4"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e5ebe2] text-[#4c6751] [&>svg]:h-[18px] [&>svg]:w-[18px]">{metric.icon}</span><span className="rounded-full bg-[#edf2ea] px-2.5 py-1 font-montserrat text-[9px] font-bold uppercase tracking-[0.08em] text-[#56715b]">{metric.trend}</span></div><p className="font-seasons mt-5 text-[38px] leading-none text-[#2e4433]">{metric.value}</p><p className="mt-2 font-montserrat text-[11px] font-semibold text-[#3f4c42]">{metric.label}</p></Link>)}
-        </section>
-
-        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">
-          <section id="appointments" className="overflow-hidden rounded-[24px] border border-[#334b39]/10 bg-white/80 shadow-[0_12px_35px_-28px_rgba(35,54,40,0.45)]">
-            <div className="flex items-center justify-between border-b border-[#334b39]/8 px-5 py-5 sm:px-6"><div><h2 className="font-seasons text-[25px] leading-none text-[#2e4433]">Today’s appointments</h2><p className="mt-2 font-montserrat text-[9px] uppercase tracking-[0.13em] text-[#8a9089]">{currentAppointments.length} bookings · {pendingCount} need attention</p></div><Link href={workspaceHref("/admin/appointments")} className="hidden items-center gap-2 font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#526b56] sm:inline-flex">Manage schedule <ChevronRightIcon className="h-3.5 w-3.5" /></Link></div>
-            <div className="divide-y divide-[#334b39]/7">
-              {sortedAppointments.map((appointment) => { const formatted = displayTime(appointment.time); return <button key={appointment.id} type="button" onClick={() => viewAppointment(appointment.id)} className="grid w-full grid-cols-[50px_1fr_auto] items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-[#f8f7f2] focus-visible:bg-[#eef2eb] sm:grid-cols-[62px_1.1fr_1.4fr_0.7fr_auto] sm:gap-4 sm:px-6"><div><p className="font-montserrat text-[11px] font-bold text-[#344b38]">{formatted.time}</p><p className="mt-0.5 font-montserrat text-[8px] font-semibold uppercase tracking-[0.12em] text-[#92978f]">{formatted.period}</p></div><div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#dde8dc] font-montserrat text-[9px] font-bold text-[#426047]">{initials(appointment.client)}</span><div className="min-w-0"><p className="truncate font-montserrat text-[11px] font-semibold text-[#39473d]">{appointment.client}</p><p className="mt-1 truncate font-montserrat text-[9px] text-[#92978f] sm:hidden">{appointment.treatment}</p></div></div><p className="hidden truncate font-montserrat text-[10px] font-medium text-[#59625b] sm:block">{appointment.treatment}</p><p className="hidden font-montserrat text-[9px] text-[#838982] sm:block">{appointment.doctor}</p><StatusBadge status={appointment.status} /></button>; })}
-            </div>
-            <Link href={workspaceHref("/admin/appointments")} className="flex min-h-12 items-center justify-center border-t border-[#334b39]/8 font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#526b56] hover:bg-[#f7f6f1]">Manage all appointments</Link>
-          </section>
-
-          <section className="rounded-[24px] border border-[#334b39]/10 bg-[#344b38] p-6 text-white shadow-[0_18px_45px_-28px_rgba(30,55,35,0.75)]"><div className="flex items-start justify-between"><div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">Weekly activity</p><p className="font-seasons mt-3 text-[38px] leading-none">{weeklyTotal}</p><p className="mt-2 font-montserrat text-[10px] text-white/55">appointments this week</p></div><span className="rounded-full bg-white/10 px-2.5 py-1 font-montserrat text-[9px] font-semibold text-[#d8c7a7]">Local schedule</span></div><div className="mt-8 flex h-40 items-end justify-between gap-2 border-b border-white/10 pb-3">{chartValues.map((value, index) => <div key={chartDays[index]} className="flex h-full flex-1 flex-col justify-end gap-2"><div className="group relative flex h-full items-end justify-center"><span className="absolute hidden rounded bg-white px-1.5 py-1 font-montserrat text-[8px] font-bold text-[#344b38] group-hover:block" style={{ bottom: `calc(${value}% + 8px)` }}>{weeklyCounts[index]}</span><div className={`w-full max-w-7 rounded-t-md ${index === 5 ? "bg-[#d7c19c]" : "bg-white/20"}`} style={{ height: `${value}%` }} /></div><span className="text-center font-montserrat text-[8px] text-white/45">{chartDays[index]}</span></div>)}</div><div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-xl bg-white/[0.06] p-3"><p className="font-montserrat text-[8px] uppercase tracking-[0.12em] text-white/40">Confirmed</p><p className="font-seasons mt-1.5 text-xl">{confirmedCount}</p></div><div className="rounded-xl bg-white/[0.06] p-3"><p className="font-montserrat text-[8px] uppercase tracking-[0.12em] text-white/40">Pending</p><p className="font-seasons mt-1.5 text-xl">{pendingCount}</p></div></div></section>
-        </div>
-
-        <div className="mt-5 grid gap-5 lg:grid-cols-3">
-          <section id="catalog" className="rounded-[24px] border border-[#334b39]/10 bg-white/80 p-6"><div className="flex items-center justify-between"><h2 className="font-seasons text-[24px] text-[#2e4433]">Catalog health</h2><span className="h-2 w-2 rounded-full bg-[#6c8a70]" /></div><div className="mt-4 space-y-4"><div className="flex items-center justify-between font-montserrat text-[10px]"><span className="text-[#6f786f]">Treatments</span><span className="font-bold text-[#3d5141]">{treatmentCount}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-[#e8e9e3]"><div className="h-full w-[92%] rounded-full bg-[#607963]" /></div><div className="flex items-center justify-between font-montserrat text-[10px]"><span className="text-[#6f786f]">Before & after sets</span><span className="font-bold text-[#3d5141]">{resultCount}</span></div></div></section>
-          <section className="rounded-[24px] border border-[#334b39]/10 bg-white/80 p-6"><div className="flex items-center justify-between"><h2 className="font-seasons text-[24px] text-[#2e4433]">Promotions</h2><Link href="/promos" className="font-montserrat text-[9px] font-bold uppercase tracking-[0.1em] text-[#58705b]">View live</Link></div><p className="mt-2 font-montserrat text-[10px] leading-5 text-[#858c85]">{promoCount} active offers are currently visible on the website.</p><div className="mt-5 space-y-3">{promos.map((promo) => <Link href={`/promos#${promo.id}`} key={promo.id} className="flex items-center gap-3 rounded-xl bg-[#f5f3ed] p-3 hover:bg-[#eeece5]"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e5ebe2] text-[#58705b]"><Icon className="h-4 w-4"><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7M2 7h20v5H2zM12 7v14" /></Icon></span><div className="min-w-0"><p className="truncate font-montserrat text-[10px] font-semibold text-[#435046]">{promo.title}</p><p className="mt-1 font-montserrat text-[8px] uppercase tracking-[0.1em] text-[#92978f]">{promo.badge}</p></div></Link>)}</div></section>
-          <section className="rounded-[24px] border border-[#334b39]/10 bg-[#e8e1d4] p-6"><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#82735f]">Quick access</p><h2 className="font-seasons mt-3 text-[27px] leading-[1.08] text-[#3f4f42]">Continue clinic operations.</h2><div className="mt-5 grid grid-cols-2 gap-2">{[["Appointments", workspaceHref("/admin/appointments")], ["Promotions", "/promos"], ["Doctors", "/doctors"], ["Website", "/"]].map(([label, href]) => <Link key={label} href={href} className="rounded-xl bg-white/45 px-3 py-3 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] text-[#526557] hover:bg-white/70"><span className="flex items-center justify-between gap-1">{label}<ChevronRightIcon className="h-3 w-3 shrink-0" /></span></Link>)}</div></section>
-        </div>
-      </div>
-
-      {formOpen && <AppointmentEditor defaultDate={manilaDateKey()} onClose={() => setFormOpen(false)} onSubmit={saveAppointment} />}
-      {selected && <Modal title="Appointment details" onClose={() => setSelectedId(null)}><div className="mt-5 rounded-2xl bg-[#f5f3ed] p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-seasons text-2xl text-[#334b38]">{selected.client}</p><p className="mt-1 font-montserrat text-[9px] text-[#8a9089]">{selected.id}</p></div><StatusBadge status={selected.status} /></div><dl className="mt-5 grid gap-3">{[["Time", `${displayTime(selected.time).time} ${displayTime(selected.time).period}`], ["Treatment", selected.treatment], ["Doctor", selected.doctor]].map(([label, value]) => <div key={label} className="flex justify-between gap-4 border-t border-[#334b39]/8 pt-3"><dt className="font-montserrat text-[8px] uppercase tracking-[0.1em] text-[#92978f]">{label}</dt><dd className="text-right font-montserrat text-[9px] font-semibold text-[#4e5a51]">{value}</dd></div>)}</dl></div><div className="mt-4 grid grid-cols-2 gap-2"><button type="button" onClick={() => updateStatus("Confirmed")} className="min-h-10 rounded-full bg-[#3c5841] px-3 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] text-white">Confirm</button><button type="button" onClick={() => updateStatus("Completed")} className="min-h-10 rounded-full border border-[#3c5841]/20 px-3 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] text-[#3f5844]">Complete</button><button type="button" onClick={removeSelected} className="col-span-2 min-h-10 rounded-full border border-[#8b665d]/20 px-3 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] text-[#86645c]">Remove appointment</button></div></Modal>}
-      {notice && <div role="status" className="fixed bottom-5 right-5 z-[70] max-w-sm rounded-2xl bg-[#29382b] px-5 py-4 font-montserrat text-[10px] text-white shadow-2xl">{notice}</div>}
-    </main>
-  );
-}
-
-function StatusBadge({ status }: { status: Status }) {
-  const styles = status === "Confirmed" ? "bg-[#e8efe6] text-[#507057]" : status === "Completed" ? "bg-[#e3e9ed] text-[#4d6471]" : "bg-[#f2eadc] text-[#8a6c3f]";
-  return <span className={`shrink-0 rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] ${styles}`}>{status}</span>;
-}
-
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={title}><button type="button" className="absolute inset-0 bg-[#172119]/55 backdrop-blur-sm" aria-label={`Close ${title}`} onClick={onClose} /><section className="relative w-full max-w-md rounded-[26px] bg-[#fbfaf6] p-6 shadow-2xl"><div className="flex items-center justify-between gap-4"><h2 className="font-seasons text-2xl text-[#334b38]">{title}</h2><button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-[#edf0e9] text-[#536057]" aria-label={`Close ${title}`}><Icon className="h-4 w-4"><path d="M6 6l12 12M18 6 6 18" /></Icon></button></div>{children}</section></div>;
+  return <main className="px-5 pb-16 pt-7 sm:px-8 lg:px-10 lg:pt-10"><div className="mx-auto max-w-[1460px]">
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">{new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "full" }).format(new Date())}</p><h1 className="font-seasons mt-2 text-[clamp(2.25rem,4vw,3.5rem)] text-[#2e4433]">Clinic overview</h1></div><Link href={appointmentsHref} className="rounded-full bg-[#344c38] px-5 py-3 font-montserrat text-[10px] font-semibold uppercase text-white">Manage appointments</Link></header>
+    {state === "error" && <p role="alert" className="mt-5 rounded-xl bg-[#f3eadb] p-4 font-montserrat text-xs text-[#8d4a40]">Could not load the live schedule. Open Appointments to retry.</p>}
+    <section aria-label="Clinic overview" className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{metrics.map(([label, value, note, href]) => <Link key={label} href={href} className="rounded-[22px] border border-[#334b39]/10 bg-white/75 p-6 shadow-sm"><span className="rounded-full bg-[#edf2ea] px-2.5 py-1 font-montserrat text-[9px] font-bold uppercase text-[#56715b]">{note}</span><p className="font-seasons mt-5 text-[38px] leading-none text-[#2e4433]">{state === "loading" ? "…" : value}</p><p className="mt-2 font-montserrat text-[11px] font-semibold text-[#3f4c42]">{label}</p></Link>)}</section>
+    <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]"><section id="appointments" className="overflow-hidden rounded-[24px] border border-[#334b39]/10 bg-white/80"><div className="flex items-center justify-between border-b border-[#334b39]/8 px-5 py-5 sm:px-6"><div><h2 className="font-seasons text-[25px] text-[#2e4433]">Today’s appointments</h2><p className="mt-2 font-montserrat text-[9px] uppercase tracking-[0.13em] text-[#8a9089]">{todayEntries.filter((item) => item.status === "confirmed").length} confirmed · {todayEntries.filter((item) => item.status === "pending request").length} pending requests</p></div><Link href={appointmentsHref} className="font-montserrat text-[9px] font-bold uppercase text-[#526b56]">Manage schedule</Link></div><div className="divide-y divide-[#334b39]/7">{todayEntries.map((item) => <Link key={item.id} href={appointmentsHref} className="grid gap-2 px-5 py-4 hover:bg-[#f8f7f2] sm:grid-cols-[90px_1fr_1fr_100px] sm:items-center sm:px-6"><span className="font-montserrat text-[10px] font-bold text-[#344b38]">{timeLabel(item.time)}</span><span className="font-montserrat text-[10px] font-semibold text-[#39473d]">{item.name}</span><span className="font-montserrat text-[10px] text-[#59625b]">{item.service} · {item.doctor}</span><span className="font-montserrat text-[9px] capitalize text-[#667068]">{item.status}</span></Link>)}{state === "ready" && todayEntries.length === 0 && <p className="p-6 font-montserrat text-xs text-[#667068]">No appointments or pending requests today.</p>}</div></section>
+    <section className="rounded-[24px] bg-[#344b38] p-6 text-white"><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-white/60">Weekly activity</p><p className="font-seasons mt-3 text-[38px]">{state === "loading" ? "…" : weekTotal}</p><p className="font-montserrat text-[10px] text-white/60">scheduled appointments this week</p><div className="mt-8 flex h-40 items-end justify-between gap-2 border-b border-white/10 pb-3">{weekCounts.map((count, index) => <div key={weekDates[index]} className="flex h-full flex-1 flex-col justify-end gap-2"><div className="mx-auto w-full max-w-7 rounded-t-md bg-[#d7c19c]" style={{ height: `${count ? Math.max(12, count / Math.max(...weekCounts, 1) * 100) : 2}%` }} title={`${count} appointments`} /><span className="text-center font-montserrat text-[8px] text-white/60">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][index]}</span></div>)}</div></section></div>
+    <div className="mt-5 grid gap-5 lg:grid-cols-3"><section id="catalog" className="rounded-[24px] border border-[#334b39]/10 bg-white/80 p-6"><h2 className="font-seasons text-[24px] text-[#2e4433]">Catalog health</h2><p className="mt-4 font-montserrat text-[10px]">{treatmentCount} treatments · {resultCount} before & after sets</p></section><section className="rounded-[24px] border border-[#334b39]/10 bg-white/80 p-6"><h2 className="font-seasons text-[24px] text-[#2e4433]">Promotions</h2><p className="mt-2 font-montserrat text-[10px] text-[#858c85]">{promoCount} active offers on the website.</p><div className="mt-5 space-y-3">{promos.map((promo) => <Link href={`/promos#${promo.id}`} key={promo.id} className="block rounded-xl bg-[#f5f3ed] p-3 font-montserrat text-[10px] hover:bg-[#eeece5]">{promo.title} · {promo.badge}</Link>)}</div></section><section className="rounded-[24px] border border-[#334b39]/10 bg-[#e8e1d4] p-6"><h2 className="font-seasons text-[27px] text-[#3f4f42]">Clinic operations</h2><div className="mt-5 grid grid-cols-2 gap-2">{[["Appointments", appointmentsHref], ["Calendar", clinicWorkspaceHref("/admin/calendar", pathname)], ["Doctors", "/doctors"], ["Website", "/"]].map(([label, href]) => <Link key={label} href={href} className="rounded-xl bg-white/45 px-3 py-3 font-montserrat text-[9px] font-bold uppercase text-[#526557] hover:bg-white/70">{label}</Link>)}</div></section></div>
+  </div></main>;
 }

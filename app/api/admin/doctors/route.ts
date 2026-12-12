@@ -24,12 +24,14 @@ function strings(value: unknown, maxItems: number, maxLength: number): value is 
 }
 
 function workingDays(value: unknown): value is DoctorWorkingDay[] {
-  return Array.isArray(value) && value.length <= 7 && value.every((item) =>
+  const weekdays = new Set(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
+  return Array.isArray(value) && value.length <= 7 && new Set(value.map((item) => item?.day)).size === value.length && value.every((item) =>
     item && typeof item === "object" && !Array.isArray(item) &&
-    typeof item.day === "string" && item.day.length <= 20 &&
+    typeof item.day === "string" && weekdays.has(item.day) &&
     typeof item.enabled === "boolean" &&
     typeof item.startTime === "string" && (item.startTime === "" || timePattern.test(item.startTime)) &&
-    typeof item.endTime === "string" && (item.endTime === "" || timePattern.test(item.endTime)));
+    typeof item.endTime === "string" && (item.endTime === "" || timePattern.test(item.endTime)) &&
+    (!item.enabled || item.startTime !== "" && item.endTime !== "" && item.endTime > item.startTime));
 }
 
 function validDoctor(value: unknown): value is DoctorProfileInput {
@@ -50,6 +52,7 @@ function validDoctor(value: unknown): value is DoctorProfileInput {
     workingDays(doctor.weeklySchedule) &&
     typeof doctor.sortOrder === "number" && Number.isInteger(doctor.sortOrder) && doctor.sortOrder >= 0 && doctor.sortOrder <= 10000 &&
     (doctor.scheduleVerified === undefined || typeof doctor.scheduleVerified === "boolean") &&
+    (doctor.scheduleVerified !== true || doctor.weeklySchedule.length === 7 && doctor.weeklySchedule.some((day: DoctorWorkingDay) => day.enabled)) &&
     ((doctor.leaveStartDate === null && doctor.leaveEndDate === null) ||
       (typeof doctor.leaveStartDate === "string" && typeof doctor.leaveEndDate === "string" && doctor.leaveStartDate <= doctor.leaveEndDate));
 }
@@ -85,12 +88,10 @@ export async function POST(request: Request) {
     const id = editing ? submitted.id as string : `doctor-${crypto.randomUUID()}`;
     const slug = input.slug || input.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     if (!slugPattern.test(slug) || slug.length > 100) return fail("Enter a valid doctor name.", 400);
-    let scheduleChanged = false;
     if (editing) {
-      const { data, error } = await db.from("doctor_profiles").select("id,weekly_schedule").eq("id", id).eq("is_published", true).maybeSingle();
+      const { data, error } = await db.from("doctor_profiles").select("id").eq("id", id).eq("is_published", true).maybeSingle();
       if (error) return fail("Unable to load the doctor.", 503);
       if (!data) return fail("Doctor profile no longer exists.", 404);
-      scheduleChanged = JSON.stringify(data.weekly_schedule) !== JSON.stringify(input.weeklySchedule);
     }
 
     const publicBase = `${process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/`;
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
       affiliations: input.affiliations, leave_start_date: input.leaveStartDate,
       leave_end_date: input.leaveEndDate, weekly_schedule: input.weeklySchedule,
       sort_order: input.sortOrder, updated_at: new Date().toISOString(),
-      ...(scheduleChanged ? { schedule_verified: false } : {}),
+      schedule_verified: input.scheduleVerified === true,
     };
     const mutation = editing
       ? db.from("doctor_profiles").update(values).eq("id", id).eq("is_published", true)

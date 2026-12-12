@@ -58,29 +58,41 @@ export async function POST(request: Request) {
     if (body.length > 8 * 1024 * 1024) return fail("Treatment is too large.", 413);
     const submitted: unknown = JSON.parse(body).treatment;
     if (!validTreatment(submitted)) return fail("Check treatment details and collection.", 400);
+    if (submitted.isAvailable && !submitted.price.trim()) return fail("Enter a price before making this treatment available.", 400);
     const db = database();
     if (!db) return fail("Supabase is not configured.", 503);
     const item = { ...submitted };
+    const { data: existing, error: readError } = await db.from("treatments").select("id").eq("id", item.id).maybeSingle();
+    if (readError) return fail("Unable to check the treatment.", 503);
+    const { data: duplicate, error: duplicateError } = await db.from("treatments").select("id")
+      .eq("is_deleted", false).eq("content->>categorySlug", item.categorySlug)
+      .eq("content->>groupSlug", item.groupSlug).eq("content->>slug", item.slug)
+      .neq("id", item.id).limit(1).maybeSingle();
+    if (duplicateError) return fail("Unable to check the treatment path.", 503);
+    if (duplicate) return fail("Another treatment already uses this category, collection, and slug.", 409);
     const imageBase = `${process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/`;
+    let uploadedPath: string | null = null;
     if (item.image.startsWith("data:")) {
       const decoded = decodeImage(item.image);
       if (!decoded) return fail("Choose a JPG, PNG, or WebP image under 5 MB.", 400);
       const path = `${item.id}/${crypto.randomUUID()}.${decoded.extension}`;
       const { error } = await db.storage.from(bucket).upload(path, decoded.bytes, { contentType: decoded.mime, upsert: false });
       if (error) return fail("Unable to upload the treatment image.", 503);
+      uploadedPath = path;
       item.image = db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
     } else if (item.image && !item.image.startsWith("/images/treatments/") && !item.image.startsWith(imageBase)) {
       return fail("Treatment image must be a website image or uploaded treatment image.", 400);
     }
-    const { data: existing, error: readError } = await db.from("treatments").select("id").eq("id", item.id).maybeSingle();
-    if (readError) return fail("Unable to check the treatment.", 503);
     const { id, isAvailable, sortOrder } = item;
     const content = Object.fromEntries(Object.entries(item).filter(([key]) => !["id", "isAvailable", "sortOrder", "createdAt", "updatedAt"].includes(key)));
     const values = { content, is_available: isAvailable, sort_order: sortOrder, is_deleted: false, updated_at: new Date().toISOString() };
     const result = existing
       ? await db.from("treatments").update(values).eq("id", id).select("created_at,updated_at").single()
       : await db.from("treatments").insert({ id, ...values }).select("created_at,updated_at").single();
-    if (result.error) return fail("Unable to save the treatment.", 503);
+    if (result.error) {
+      if (uploadedPath) await db.storage.from(bucket).remove([uploadedPath]);
+      return fail(result.error.code === "23505" ? "Another treatment already uses this public path." : "Unable to save the treatment.", result.error.code === "23505" ? 409 : 503);
+    }
     revalidateTag("treatments", { expire: 0 });
     return Response.json({ treatment: { ...item, createdAt: result.data.created_at, updatedAt: result.data.updated_at } }, { headers });
   } catch {

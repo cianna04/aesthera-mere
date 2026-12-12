@@ -55,6 +55,13 @@ test("a package price range remains one value", () => {
   assert.match(block, /\*\*Package 5\+2\*\*\n- ₱7,475–₱13,475/);
 });
 
+test("session packages keep their label and split variant prices consistently", () => {
+  const sessionBlock = buildTreatmentPriceBlock({ priceLabel: "Per session", price: "₱5,480", packagePrice: "3 sessions (10% off): ₱14,796" });
+  assert.match(sessionBlock, /\*\*Package 3 sessions \(10% off\)\*\*\n- ₱14,796/);
+  const variants = buildTreatmentPriceBlock({ priceLabel: "Per session", price: "₱5,990", packagePrice: "5+1: ₱29,950 standard; ₱39,950 RemeePro" });
+  assert.match(variants, /\*\*Package 5\+1\*\*\n- ₱29,950 standard\n- ₱39,950 RemeePro/);
+});
+
 test("optional fields appear only when approved data supplies them", () => {
   const answer = buildTreatmentAnswer({ ...sample, packagePrice: undefined, priceNote: undefined });
   assert.doesNotMatch(answer, /Package:/);

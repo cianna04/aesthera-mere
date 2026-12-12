@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { parseBookingRequest } from "@/lib/booking-request";
+import { preferredSlotsForDoctor, type BookingDoctor } from "@/lib/booking-availability";
 
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const error = (message: string, status: number) => Response.json({ error: message }, { status, headers });
@@ -24,6 +25,22 @@ export async function POST(request: Request) {
   if (!url || !key) return error("Booking is temporarily unavailable. Please contact the clinic directly.", 503);
   try {
     const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    if (booking.doctor) {
+      const { data: profiles, error: doctorError } = await supabase.from("doctor_profiles")
+        .select("id,name,short_name,weekly_schedule,schedule_verified,leave_start_date,leave_end_date")
+        .eq("is_published", true);
+      if (doctorError) return error("Doctor availability is temporarily unavailable. Please try again.", 503);
+      const profile = profiles?.find((item) => (item.short_name || item.name) === booking.doctor);
+      if (!profile) return error("Please choose a listed doctor.", 400);
+      const doctor: BookingDoctor = {
+        id: profile.id, name: profile.name, shortName: profile.short_name,
+        weeklySchedule: profile.weekly_schedule, scheduleVerified: profile.schedule_verified, leaveStartDate: profile.leave_start_date,
+        leaveEndDate: profile.leave_end_date,
+      };
+      if (!preferredSlotsForDoctor(booking.date, doctor).some((slot) => slot === booking.time)) {
+        return error("That doctor has no preferred time on this date. Please choose another time.", 409);
+      }
+    }
     const { data, error: insertError } = await supabase.from("booking_requests").insert({
       first_name: booking.firstName, last_name: booking.lastName,
       phone: booking.phone, email: booking.email, preferred_date: booking.date,

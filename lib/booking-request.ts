@@ -50,10 +50,11 @@ export function parseBookingRequest(input: unknown, now = new Date()): BookingRe
   const [year, month, day] = date.split("-").map(Number);
   const parsedDate = new Date(Date.UTC(year, month - 1, day));
   if (parsedDate.toISOString().slice(0, 10) !== date || date < manilaToday(now)) return null;
-  if (!BOOKING_TIME_SLOTS.some((slot) => slot === time)) return null;
+  if (doctor
+    ? !/^(?:1[0-2]|[1-9]):(?:00|30) (?:AM|PM)$/.test(time)
+    : !BOOKING_TIME_SLOTS.some((slot) => slot === time)) return null;
   if (value.privacyAccepted !== true) return null;
   if (value.appointmentType !== "consultation" && value.appointmentType !== "treatment") return null;
-  if (doctor && !["Dr. Dan", "Dr. Raine", "Dr. Ian"].includes(doctor)) return null;
   if (value.appointmentType === "consultation") {
     if (value.consultationType !== "in-clinic" && value.consultationType !== "online") return null;
   } else if (!treatment) return null;

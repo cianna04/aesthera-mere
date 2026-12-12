@@ -1,3 +1,6 @@
+// @ts-expect-error Node's TypeScript test runner requires the explicit extension.
+import { parseTreatmentPackage } from "./treatment-pricing.ts";
+
 export type TreatmentKnowledge = {
   slug: string;
   name: string;
@@ -125,11 +128,8 @@ export function buildTreatmentPriceBlock(treatment: Pick<TreatmentKnowledge, "pr
   ];
 
   if (treatment.packagePrice) {
-    const packageWithDivider = treatment.packagePrice.match(/^(.+?)\s+[—–]\s+(.+)$/);
-    const compactPackage = treatment.packagePrice.match(/^(\d+\+\d+)(?:\s+package)?:\s*(.+)$/i);
-    const packageTitle = packageWithDivider?.[1]?.trim() || compactPackage?.[1]?.trim() || "";
-    const packageDetails = packageWithDivider?.[2] || compactPackage?.[2] || treatment.packagePrice;
-    lines.push("", `**Package${packageTitle ? ` ${packageTitle}` : ""}**`, ...priceParts(packageDetails).map((price) => `- ${price}`));
+    const packageDetails = parseTreatmentPackage(treatment.packagePrice);
+    lines.push("", `**${packageDetails.chatLabel}**`, ...priceParts(packageDetails.amount).map((price) => `- ${price}`));
   }
 
   return lines.join("\n");

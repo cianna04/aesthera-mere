@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { adminRequestHeaders } from "@/lib/admin-client-access";
 import { BOOKING_STATUSES, type BookingStatus, type WebsiteBookingRequest } from "@/lib/admin-booking-requests";
 import { scheduledDateManila, type ScheduledAppointment } from "@/lib/admin-scheduling";
+import { requestedTime } from "@/lib/admin-calendar-requests";
+import { APPOINTMENTS_CHANGE_EVENT } from "@/lib/appointment-data";
 import ScheduledAppointmentEditor from "@/components/admin/ScheduledAppointmentEditor";
 
 type LoadState = "loading" | "locked" | "ready" | "error";
@@ -19,9 +21,7 @@ function formattedDate(value: string) {
 }
 
 function formattedTime(value: string) {
-  const [hour, minute] = value.split(":").map(Number);
-  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return value;
-  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
+  return requestedTime(value) ?? "Time not specified";
 }
 
 export default function WebsiteBookingRequestsWorkspace() {
@@ -113,6 +113,7 @@ export default function WebsiteBookingRequestsWorkspace() {
       const result = await response.json() as { request: WebsiteBookingRequest };
       if (!result.request || result.request.id !== selected.id || result.request.status !== status) throw new Error("Unexpected status response.");
       setRequests((current) => current.map((item) => item.id === result.request.id ? result.request : item));
+      window.dispatchEvent(new Event(APPOINTMENTS_CHANGE_EVENT));
       setMessage(`Request marked ${statusLabels[status].toLowerCase()}.`);
     } catch {
       setMessage("Status could not be saved. Please try again.");

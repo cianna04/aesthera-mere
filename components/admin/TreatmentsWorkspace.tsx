@@ -54,11 +54,11 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
       (!term || [item.name, item.description, item.groupName].some((value) => value.toLowerCase().includes(term))) &&
       (categoryFilter === "all" || item.categorySlug === categoryFilter) &&
       (statusFilter === "all" || (statusFilter === "available" ? item.isAvailable : !item.isAvailable)),
-    );
+    ).sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
   }, [items, query, categoryFilter, statusFilter]);
 
   function openNew() {
-    setEditingId(null); setForm(blank); setBenefitsDraft(""); setImagePreview(""); setNotice(""); setFormOpen(true);
+    setEditingId(null); setForm({ ...blank, sortOrder: Math.min(100_000, Math.max(-1, ...items.map((item) => item.sortOrder)) + 1) }); setBenefitsDraft(""); setImagePreview(""); setNotice(""); setFormOpen(true);
   }
   function closeForm() {
     setFormOpen(false); setEditingId(null); setForm(blank); setBenefitsDraft(""); setImagePreview(""); setNotice("");
@@ -219,6 +219,7 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Price label</span><select value={form.priceLabel} onChange={(event) => update("priceLabel", event.target.value as ManagedTreatmentInput["priceLabel"])} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs"><option>Per session</option><option>Starting price</option><option>Package</option><option>Price</option></select></label>
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Package price</span><input value={form.packagePrice ?? ""} onChange={(event) => update("packagePrice", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Price note</span><input value={form.priceNote ?? ""} onChange={(event) => update("priceNote", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>
+              <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Display order (lower appears first)</span><input type="number" min={0} max={100000} required value={form.sortOrder} onChange={(event) => update("sortOrder", Number(event.target.value))} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>
               <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Benefits (one per line)</span><textarea rows={3} value={benefitsDraft} onChange={(event) => { setBenefitsDraft(event.target.value); update("benefits", splitLines(event.target.value)); }} className="w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 py-3 font-montserrat text-xs leading-6" /></label>
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Duration</span><input value={form.duration} onChange={(event) => update("duration", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Sessions</span><input value={form.sessions} onChange={(event) => update("sessions", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>

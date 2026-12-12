@@ -3,6 +3,7 @@ import { ChevronLeftIcon } from "@/components/Icons";
 import Link from "next/link";
 import BookingTrigger from "@/components/BookingTrigger";
 import type { Treatment, TreatmentCategory, TreatmentGroup } from "@/data/treatments";
+import { parseTreatmentPackage } from "@/lib/treatment-pricing";
 
 export default function TreatmentDetailPage({
   category,
@@ -15,18 +16,7 @@ export default function TreatmentDetailPage({
 }) {
   const collectionLabel = treatment.collection ?? group.title;
   const backHref = "/treatments/" + category.slug + "/" + group.slug;
-  const packageMatch = treatment.packagePrice?.match(/^(.+?):\s*(₱[^;]+)$/);
-  let packageLabel = "Package offer";
-  if (packageMatch) {
-    if (/package/i.test(packageMatch[1])) {
-      packageLabel = packageMatch[1].replace(/package/i, "Package");
-    } else if (/session/i.test(packageMatch[1])) {
-      packageLabel = packageMatch[1];
-    } else {
-      packageLabel = packageMatch[1] + " Package";
-    }
-  }
-  const packageValue = packageMatch?.[2] ?? treatment.packagePrice;
+  const packageDetails = treatment.packagePrice ? parseTreatmentPackage(treatment.packagePrice) : null;
   const facts = [
     ["Best for", treatment.benefits.join(", ")],
     ["Treatment time", treatment.duration],
@@ -79,8 +69,8 @@ export default function TreatmentDetailPage({
                 </div>
                 {treatment.packagePrice && (
                   <div>
-                    <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.12em] text-[#80755F]">{packageLabel}</p>
-                    <p className="mt-1.5 font-seasons text-[1.9rem] leading-tight text-[#4C5534]">{packageValue}</p>
+                    <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.12em] text-[#80755F]">{packageDetails?.label}</p>
+                    <p className="mt-1.5 font-seasons text-[1.9rem] leading-tight text-[#4C5534]">{packageDetails?.amount}</p>
                   </div>
                 )}
               </div>

@@ -230,6 +230,25 @@ The Settings page edits the same seven `site_content` records used by the public
 
 ## Getting Started
 
+### Booking and scheduling
+
+Website booking submits a pending Supabase `booking_requests` record. Staff confirm
+the actual doctor, date, and time in Admin → Appointments; confirmation creates
+an `appointments` record that appears in Admin → Calendar. Rescheduling,
+completion, and cancellation update the appointment and request together.
+The overview, header search, and reports also read the live records.
+
+In Admin → Doctors → Availability, save working hours and check the verification
+box to offer doctor-specific preferred times on the public form. Unverified
+hours are not offered. Apply
+`supabase/migrations/20261212050000_appointment_schedule_guards.sql` when
+updating the connected database; it adds final database guards for verified
+hours and past times.
+
+`scripts/test-booking-workflow.mjs` runs disposable end-to-end checks against
+localhost and Supabase with `BOOKING_WORKFLOW_TEST=1`. It refuses to run once
+the notification table is installed, to avoid sending test email.
+
 First, run the development server:
 
 ```bash

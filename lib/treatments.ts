@@ -19,7 +19,7 @@ export async function getManagedTreatments(): Promise<ManagedTreatment[]> {
   const { data, error } = await database().from("treatments")
     .select("id,content,is_available,sort_order,created_at,updated_at")
     .eq("is_deleted", false)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true }).order("id", { ascending: true });
   if (error) throw new Error(`Unable to load treatments: ${error.code || error.message}`);
   return data.map((row) => ({
     ...(row.content as Omit<ManagedTreatment, "id" | "isAvailable" | "sortOrder" | "createdAt" | "updatedAt">),
