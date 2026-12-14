@@ -27,6 +27,7 @@ export default function ConnectedAdminHeaderTools({ appointmentsHref }: { appoin
   const pathname = usePathname();
   const [requests, setRequests] = useState<WebsiteBookingRequest[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [filter, setFilter] = useState<"all" | "unread">("all");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [seen, setSeen] = useState<string[]>([]);
   const seenAccount = useRef<string | null>(null);
@@ -118,8 +119,10 @@ export default function ConnectedAdminHeaderTools({ appointmentsHref }: { appoin
     };
   }, [notificationsOpen]);
 
-  const pending = useMemo(() => requests.filter((request) => request.status === "pending"), [requests]);
-  const unread = pending.filter((request) => !seen.includes(request.id)).length;
+  const notifications = useMemo(() => [...requests].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 50), [requests]);
+  const isUnread = (request: WebsiteBookingRequest) => request.status === "pending" && !seen.includes(request.id);
+  const unread = notifications.filter(isUnread).length;
+  const visible = filter === "unread" ? notifications.filter(isUnread) : notifications;
   const close = () => { setNotificationsOpen(false); trigger.current?.focus(); };
 
   return <div className="flex items-center gap-2 sm:gap-3">
@@ -135,35 +138,40 @@ export default function ConnectedAdminHeaderTools({ appointmentsHref }: { appoin
       {unread > 0 && <span className="absolute right-1 top-0.5 rounded-full bg-[#8a643e] px-1.5 py-0.5 font-montserrat text-[9px] font-semibold text-white">{unread > 9 ? "9+" : unread}</span>}
     </button>
     {notificationsOpen && <section ref={panel} id="booking-notifications" aria-labelledby="booking-notifications-title"
-      className="absolute right-3 top-[calc(100%+8px)] z-50 w-[calc(100vw-1.5rem)] max-w-[23rem] overflow-hidden rounded-2xl border border-[#334b39]/15 bg-[#fbfaf6] shadow-xl sm:right-8">
-      <div className="flex items-center justify-between gap-2 border-b border-[#334b39]/10 px-4 py-2">
+      className="absolute right-3 top-[calc(100%+8px)] z-50 w-[calc(100vw-1.5rem)] max-w-[25rem] overflow-hidden rounded-[22px] border border-[#334b39]/15 bg-[#fffdf8] shadow-[0_24px_60px_-24px_rgba(26,47,31,.38)] sm:right-8">
+      <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-4">
         <div className="min-w-0">
-          <h2 id="booking-notifications-title" className="font-seasons text-2xl leading-tight">Notifications</h2>
+          <h2 id="booking-notifications-title" className="font-seasons text-[1.65rem] leading-tight text-[#304534]">Notifications</h2>
+          <p className="mt-0.5 font-montserrat text-[11px] text-[#697569]">{unread ? `${unread} unread` : "You’re all caught up"}</p>
         </div>
         <AdminCloseButton onClick={close} label="Close notifications" />
       </div>
+      <div role="group" aria-label="Notification filter" className="flex gap-1 border-b border-[#334b39]/10 px-4 pb-3">
+        {(["all", "unread"] as const).map((option) => <button key={option} type="button" aria-pressed={filter === option}
+          onClick={() => setFilter(option)} className={`min-h-9 rounded-full px-4 font-montserrat text-[11px] font-semibold capitalize transition-colors focus-visible:outline-2 focus-visible:outline-[#405745] ${filter === option ? "bg-[#344b38] text-white" : "text-[#536454] hover:bg-[#edf1e9]"}`}>{option}</button>)}
+      </div>
       {state === "loading" && <AdminLoadingRows label="notifications" count={2} />}
-      {state === "error" && <p role="status" className="px-4 py-5 font-montserrat text-sm">Notifications couldn’t load. Open the bell again to retry.</p>}
-      {state === "ready" && !pending.length && <p className="px-4 py-5 font-montserrat text-sm text-[#566357]">No pending booking requests.</p>}
-      {state === "ready" && pending.length > 0 && <ul className="scrollbar-hidden max-h-[min(22rem,55dvh)] overflow-y-auto overscroll-contain">
-        {pending.map((request) => <li key={request.id} className="border-b border-[#334b39]/10 last:border-0">
+      {state === "error" && <p role="status" className="px-5 py-6 font-montserrat text-sm">Notifications couldn’t load. Open the bell again to retry.</p>}
+      {state === "ready" && !visible.length && <p className="px-5 py-8 text-center font-montserrat text-sm text-[#697569]">{filter === "unread" ? "No unread notifications." : "No notifications yet."}</p>}
+      {state === "ready" && visible.length > 0 && <ul className="scrollbar-hidden max-h-[min(26rem,55dvh)] overflow-y-auto overscroll-contain p-2">
+        {visible.map((request) => <li key={request.id} className="rounded-xl">
           <Link href={`${appointmentsHref}?request=${encodeURIComponent(request.id)}`} scroll={false}
             onClick={() => {
               markSeen(request.id);
               setNotificationsOpen(false);
               if (pathname === appointmentsHref) window.dispatchEvent(new CustomEvent(OPEN_BOOKING_REQUEST_EVENT, { detail: request.id }));
             }}
-            className="flex min-h-16 min-w-0 items-center gap-3 px-4 py-3 font-montserrat hover:bg-[#ecf0e8] focus-visible:bg-[#ecf0e8] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#526b56]">
-            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#e6ede2] text-[#344b38]">
+            className={`flex min-h-[4.5rem] min-w-0 items-center gap-3 rounded-xl px-3 py-3 font-montserrat transition-colors hover:bg-[#edf1e9] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#526b56] ${isUnread(request) ? "bg-[#eef2eb]" : "bg-white/70"}`}>
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#e5ede2] text-[#344b38]">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="size-[18px]">
                 <rect x="4" y="6" width="16" height="14" rx="2" /><path d="M8 4v4m8-4v4M4 10h16m-9 5h4m-2-2v4" />
               </svg>
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block break-words text-sm leading-snug"><strong>{request.first_name} {request.last_name}</strong> requested an appointment</span>
-              <span className="mt-1 block break-words text-xs text-[#566357]">{requestedSchedule(request)}</span>
+              <span className="block break-words text-[13px] leading-snug text-[#304534]"><strong className="font-semibold">{request.first_name} {request.last_name}</strong> {request.status === "pending" ? "requested an appointment" : request.status === "confirmed" ? "has a confirmed appointment" : request.status === "completed" ? "completed an appointment" : request.status === "no-show" ? "missed an appointment" : "had an appointment cancelled"}</span>
+              <span className="mt-1 block break-words text-[11px] text-[#697569]">{requestedSchedule(request)}</span>
             </span>
-            {!seen.includes(request.id) && <span aria-label="Unread" className="size-2 shrink-0 rounded-full bg-[#9a7747]" />}
+            {isUnread(request) && <span aria-label="Unread" className="size-2 shrink-0 rounded-full bg-[#9a7747]" />}
           </Link>
         </li>)}
       </ul>}

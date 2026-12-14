@@ -1,5 +1,6 @@
 "use client";
 
+import AdminDropdown from "@/components/admin/AdminDropdown";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -244,10 +245,10 @@ export default function WebsiteBookingRequestsWorkspace() {
           {truncated && <p className="mt-2 font-montserrat text-xs">Showing the latest 1,000 appointments. Use Calendar for older dates.</p>}
           <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
             <input type="search" aria-label="Search scheduled appointments" value={appointmentQuery} onChange={(event) => setAppointmentQuery(event.target.value)} placeholder="Search scheduled appointments" className={input} />
-            <select aria-label="Filter appointment status" value={appointmentStatus} onChange={(event) => setAppointmentStatus(event.target.value as typeof appointmentStatus)} className={input}>
+            <AdminDropdown aria-label="Filter appointment status" value={appointmentStatus} onChange={(event) => setAppointmentStatus(event.target.value as typeof appointmentStatus)} className={input}>
               <option value="all">All statuses</option>
               {(["confirmed", "completed", "cancelled", "no-show"] as const).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
-            </select>
+            </AdminDropdown>
           </div>
           <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {visibleAppointments.map((appointment) => <button key={appointment.id} type="button" disabled={!requests.some((item) => item.id === appointment.booking_request_id)}
@@ -287,10 +288,10 @@ export default function WebsiteBookingRequestsWorkspace() {
               {requestsTruncated && <p className="mt-1 font-montserrat text-xs">Showing the latest 1,000 requests.</p>}
               <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_9.5rem]">
                 <input type="search" aria-label="Search booking requests" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search bookings" className={input} />
-                <select aria-label="Filter booking status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} className={input}>
+                <AdminDropdown aria-label="Filter booking status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} className={input}>
                   <option value="all">All statuses</option>
                   {BOOKING_STATUSES.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
-                </select>
+                </AdminDropdown>
               </div>
             </div>
             <div className="scrollbar-hidden divide-y divide-[#334b39]/10 xl:max-h-[680px] xl:overflow-y-auto">

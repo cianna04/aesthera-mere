@@ -25,6 +25,9 @@ const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\
 
 const doctorReferenceStopWords = new Set([
   "available", "availability", "schedule", "scheduled", "sched", "duty", "working", "on", "ng", "sa", "ba",
+  "today", "tomorrow", "tonight", "now", "currently", "ngayon", "bukas", "mamaya", "kanina", "todayy", "tmrw",
+  "who", "whos", "what", "which", "when", "where", "how", "is", "are", "do", "does", "have", "you", "your", "we", "our", "there", "any", "may", "meron", "sino", "sinong", "ilan", "ang", "mga", "naka", "duty", "po", "pa", "kayo", "niyo", "nyo",
+  "a", "an", "the", "for", "in", "to", "of", "some", "specific", "from", "with",
   "this", "next", "every", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
   "lunes", "martes", "miyerkules", "huwebes", "biyernes", "sabado", "linggo", "or", "and", "o", "at",
 ]);
@@ -43,7 +46,7 @@ export const doctorReferenceFromQuestion = (question: string) => {
     const name = nameWords.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
     return `${prefix}${name}`;
   };
-  if (prefixIndex >= 0) return collectName(prefixIndex + 1, "Doc ");
+  if (prefixIndex >= 0 && !["doctor", "doktor"].includes(words[prefixIndex - 1])) return collectName(prefixIndex + 1, "Doc ");
 
   if (!asksAvailabilityQuestion(question)) return undefined;
   const siIndex = words.indexOf("si");
@@ -58,18 +61,21 @@ export const doctorReferenceFromQuestion = (question: string) => {
 
 export const requestedWeekdays = (question: string) => weekdays.filter((day) => weekdayAliases[day].test(normalize(question)));
 
-export const isDoctorScheduleFollowUp = (question: string) => requestedWeekdays(question).length > 0
-  && !/\b(?:clinic|hours?|open|closed|close|bukas|sarado|operating)\b/.test(normalize(question));
+export const isDoctorScheduleFollowUp = (question: string) => (requestedWeekdays(question).length > 0 || Boolean(requestedRelativeDay(question)))
+  && !/\b(?:clinic|hours?|open|closed|close|sarado|operating)\b|\bbukas ba (?:kayo|ang)\b/.test(normalize(question));
 
 export const doctorFromQuestion = (question: string, doctors: DoctorProfile[]) => {
   const normalizedQuestion = normalize(question);
+  const reference = doctorReferenceFromQuestion(question);
+  const normalizedReference = reference ? normalize(reference) : "";
   return doctors.find((doctor) => {
     const normalizedName = normalize(doctor.name);
     const normalizedShortName = normalize(doctor.shortName);
     const nameParts = [...new Set(`${normalizedName} ${normalizedShortName}`.split(" "))]
       .filter((part) => part.length >= 3 && !["doctor", "dr", "doc"].includes(part));
-    const aliases = [normalizedName, normalizedShortName, normalizedName.replace(/^dr /, "doc "), normalizedShortName.replace(/^dr /, "doc "), ...nameParts];
-    return aliases.some((alias) => new RegExp(`\\b${escapePattern(alias)}\\b`).test(normalizedQuestion));
+    const aliases = [normalizedName, normalizedShortName, normalizedName.replace(/^dr /, "doc "), normalizedShortName.replace(/^dr /, "doc ")];
+    if (aliases.some((alias) => new RegExp(`\\b${escapePattern(alias)}\\b`).test(normalizedQuestion))) return true;
+    return Boolean(reference) && nameParts.some((part) => new RegExp(`\\b${escapePattern(part)}\\b`).test(normalizedReference));
   });
 };
 
@@ -83,9 +89,29 @@ export const asksDoctorAvailability = (question: string, doctor?: DoctorProfile)
 );
 
 export const asksAvailabilityQuestion = (question: string) => (
-  /\b(?:available|availability|schedule|scheduled|sched|duty|working|clinic day|in clinic|nandoon|nandun|pasok)\b/.test(normalize(question))
+  /\b(?:avail(?:able|ability)?|availability|schedule|scheduled|sched|duty|working|clinic day|in clinic|nandoon|nandun|pasok)\b/.test(normalize(question))
   || requestedWeekdays(question).length > 0
 );
+
+export const asksGeneralDoctorAvailability = (question: string) => {
+  const q = normalize(question);
+  const doctor = /\b(?:doctors?|doktors?|doc|dr|physicians?|medical team)\b/.test(q);
+  const duty = /\b(?:avail(?:able|ability)?|schedule|scheduled|sched|on duty|working|naka duty|pasok|nandun|nandoon)\b/.test(q);
+  const temporal = /\b(?:today|todayy|tomorrow|tmrw|now|ngayon|bukas|mamaya|tonight|this week|next week)\b/.test(q) || requestedWeekdays(question).length > 0;
+  return doctor && (duty || temporal)
+    || /\b(?:who|who s|whos|sino|sinong|sinu sino)\b.{0,35}\b(?:on duty|available|working|naka duty)\b/.test(q);
+};
+
+export const requestedRelativeDay = (question: string, now = new Date()): { day: Weekday; date: string } | undefined => {
+  const q = normalize(question);
+  const offset = /\b(?:tomorrow|tmrw|bukas)\b/.test(q) ? 1 : /\b(?:today|todayy|now|ngayon|mamaya|tonight)\b/.test(q) ? 0 : undefined;
+  if (offset === undefined) return undefined;
+  const current = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const date = new Date(`${current}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  const day = weekdays[(date.getUTCDay() + 6) % 7];
+  return { day, date: date.toISOString().slice(0, 10) };
+};
 
 const clinicStatusForDay = (day: Weekday, clinicHours: string) => {
   if (new RegExp(`${day}\\s*:\\s*Closed`, "i").test(clinicHours)) return { closed: true, hours: "" };
@@ -99,7 +125,7 @@ const formatTime = (time: string) => {
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours >= 12 ? "PM" : "AM"}`;
 };
 
-export function doctorAvailabilityMessage(language: AssistantAvailabilityLanguage, doctor: DoctorProfile, days: Weekday[], clinicHours: string) {
+export function doctorAvailabilityMessage(language: AssistantAvailabilityLanguage, doctor: DoctorProfile, days: Weekday[], clinicHours: string, date?: string) {
   const contextId = `doctor-availability-${doctor.id}`;
   if (!days.length) return {
     contextId,
@@ -111,6 +137,8 @@ export function doctorAvailabilityMessage(language: AssistantAvailabilityLanguag
     const label = language === "fil" ? filipinoWeekday[day] : day;
     const clinic = clinicStatusForDay(day, clinicHours);
     if (clinic.closed) return language === "fil" ? `- **${label}:** Sarado ang clinic.` : `- **${label}:** The clinic is closed.`;
+    if (date && doctor.leaveStartDate && doctor.leaveEndDate && date >= doctor.leaveStartDate && date <= doctor.leaveEndDate)
+      return language === "fil" ? `- **${label}:** Naka-list si **${doctor.name}** na naka-leave.` : `- **${label}:** **${doctor.name}** is listed as on leave.`;
     const workingDay = doctor.scheduleVerified ? doctor.weeklySchedule.find((item) => item.day.toLowerCase() === day.toLowerCase()) : undefined;
     if (workingDay?.enabled) {
       const schedule = `${formatTime(workingDay.startTime)}–${formatTime(workingDay.endTime)}`;
@@ -130,6 +158,36 @@ export function doctorAvailabilityMessage(language: AssistantAvailabilityLanguag
     ? "Gamitin ang **Book Now** para mag-request ng schedule. Clinic staff pa rin ang magko-confirm ng doctor, date, at oras."
     : "Use **Book Now** to request a schedule. Clinic staff will still confirm the doctor, date, and time.";
   return { contextId, text: `${lines.join("\n")}\n\n${closing}` };
+}
+
+export function generalDoctorAvailabilityMessage(
+  language: AssistantAvailabilityLanguage,
+  doctors: DoctorProfile[],
+  days: Weekday[],
+  clinicHours: string,
+  date?: string,
+) {
+  if (!days.length) return language === "fil"
+    ? "Anong araw ang gusto mong i-check? Iko-confirm ng clinic kung sinong doctor at anong oras ang available. Puwede kang mag-request sa **Book Now**."
+    : "Which day would you like to check? The clinic can confirm which doctor and time are available. You can send a request with **Book Now**.";
+  const lines = days.map((day) => {
+    const label = language === "fil" ? filipinoWeekday[day] : day;
+    if (clinicStatusForDay(day, clinicHours).closed) return language === "fil"
+      ? `**${label}:** Sarado ang clinic.` : `**${label}:** The clinic is closed.`;
+    const listed = doctors.filter((doctor) => doctor.scheduleVerified
+      && doctor.weeklySchedule.some((item) => item.day.toLowerCase() === day.toLowerCase() && item.enabled)
+      && (!date || !(doctor.leaveStartDate && doctor.leaveEndDate && date >= doctor.leaveStartDate && date <= doctor.leaveEndDate)));
+    if (!listed.length) return language === "fil"
+      ? `**${label}:** Wala akong ma-verify na doctor na naka-duty mula sa published schedule.`
+      : `**${label}:** I can't verify a doctor on duty from the published schedule.`;
+    return language === "fil"
+      ? `**${label}:** Naka-list sa verified weekly schedule: ${listed.map((doctor) => `**${doctor.name}**`).join(", ")}.`
+      : `**${label}:** Listed on the verified weekly schedule: ${listed.map((doctor) => `**${doctor.name}**`).join(", ")}.`;
+  });
+  const closing = language === "fil"
+    ? "Hindi nito kino-confirm ang live appointment slots. Mag-request sa **Book Now** o itanong sa clinic ang final availability."
+    : "This does not confirm live appointment slots. Use **Book Now** or ask the clinic to confirm availability.";
+  return `${lines.join("\n")}\n\n${closing}`;
 }
 
 export function unknownDoctorAvailabilityMessage(

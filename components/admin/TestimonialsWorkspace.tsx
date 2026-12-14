@@ -1,5 +1,7 @@
 "use client";
 
+import AdminDropdown from "@/components/admin/AdminDropdown";
+
 import AdminCloseButton from "@/components/admin/AdminCloseButton";
 
 import { useMemo, useState, type FormEvent } from "react";
@@ -120,7 +122,7 @@ export default function TestimonialsWorkspace({ initialTestimonials }: { initial
         <label><span className={labelClass}>Display name *</span><input required maxLength={180} value={form.name} onChange={(event) => update("name", event.target.value)} className={inputClass} /></label>
         <label><span className={labelClass}>Detail shown under name</span><input maxLength={300} value={form.detail} onChange={(event) => update("detail", event.target.value)} placeholder="e.g. Client Review" className={inputClass} /></label>
         <label className="md:col-span-2"><span className={labelClass}>Review text *</span><textarea required maxLength={5000} rows={5} value={form.quote} onChange={(event) => update("quote", event.target.value)} className={`${inputClass} py-3 leading-6`} /></label>
-        <label><span className={labelClass}>Rating (optional)</span><select value={form.rating ?? ""} onChange={(event) => update("rating", event.target.value ? Number(event.target.value) : undefined)} className={inputClass}><option value="">Not provided</option>{[1,2,3,4,5].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}</select></label>
+        <label><span className={labelClass}>Rating (optional)</span><AdminDropdown value={form.rating ?? ""} onChange={(event) => update("rating", event.target.value ? Number(event.target.value) : undefined)} className={inputClass}><option value="">Not provided</option>{[1,2,3,4,5].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}</AdminDropdown></label>
         <label className="flex min-h-11 items-center gap-3 rounded-xl border border-[#4C5534]/15 bg-[#F8F4EB] px-4"><input type="checkbox" checked={form.isFeatured} onChange={(event) => update("isFeatured", event.target.checked)} className="h-4 w-4 accent-[#4C5534]" /><span className="font-montserrat text-[10px] font-semibold">Show in featured review card</span></label>
         <div className="flex justify-end border-t border-[#4C5534]/12 pt-4 md:col-span-2"><button type="submit" disabled={saving} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[10px] font-semibold uppercase text-white disabled:opacity-50">{saving ? "Saving…" : editingId ? "Save changes" : "Add testimonial"}</button></div>
       </form>

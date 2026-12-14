@@ -1,5 +1,7 @@
 "use client";
 
+import AdminDropdown from "@/components/admin/AdminDropdown";
+
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { AppointmentRecord } from "@/types/clinic";
 
@@ -46,10 +48,10 @@ export default function AppointmentEditor({ appointment, defaultDate, onClose, o
           <Field label="Treatment or consultation topic"><input name="treatment" required maxLength={160} defaultValue={appointment?.treatment} className={inputClass} /></Field>
           <Field label="Date"><input name="date" required type="date" defaultValue={appointment?.date ?? defaultDate} className={inputClass} /></Field>
           <Field label="Time"><input name="time" required type="time" defaultValue={appointment?.time ?? "09:00"} className={inputClass} /></Field>
-          <Field label="Doctor"><select name="doctor" defaultValue={appointment?.doctor ?? "Dr. Raine"} className={inputClass}>{legacyDoctor && <option>{legacyDoctor}</option>}{doctors.map((doctor) => <option key={doctor}>{doctor}</option>)}</select></Field>
-          <Field label="Visit type"><select name="type" value={visitType} onChange={(event) => setVisitType(event.target.value as AppointmentRecord["type"])} className={inputClass}><option>Treatment</option><option>Consultation</option></select></Field>
-          {visitType === "Consultation" && <Field label="Consultation mode"><select name="consultationType" defaultValue={appointment?.consultationType ?? "in-clinic"} className={inputClass}><option value="in-clinic">In clinic</option><option value="online">Online</option></select></Field>}
-          <Field label="Booking source"><select name="source" defaultValue={appointment?.source ?? "Walk-in"} className={inputClass}>{legacySource && <option>{legacySource}</option>}{manualSources.map((source) => <option key={source}>{source}</option>)}</select></Field>
+          <Field label="Doctor"><AdminDropdown name="doctor" defaultValue={appointment?.doctor ?? "Dr. Raine"} className={inputClass}>{legacyDoctor && <option>{legacyDoctor}</option>}{doctors.map((doctor) => <option key={doctor}>{doctor}</option>)}</AdminDropdown></Field>
+          <Field label="Visit type"><AdminDropdown name="type" value={visitType} onChange={(event) => setVisitType(event.target.value as AppointmentRecord["type"])} className={inputClass}><option>Treatment</option><option>Consultation</option></AdminDropdown></Field>
+          {visitType === "Consultation" && <Field label="Consultation mode"><AdminDropdown name="consultationType" defaultValue={appointment?.consultationType ?? "in-clinic"} className={inputClass}><option value="in-clinic">In clinic</option><option value="online">Online</option></AdminDropdown></Field>}
+          <Field label="Booking source"><AdminDropdown name="source" defaultValue={appointment?.source ?? "Walk-in"} className={inputClass}>{legacySource && <option>{legacySource}</option>}{manualSources.map((source) => <option key={source}>{source}</option>)}</AdminDropdown></Field>
           <Field label="Phone"><input name="phone" type="tel" maxLength={32} autoComplete="tel" defaultValue={appointment?.phone} placeholder="+63 9…" className={inputClass} /></Field>
           <Field label="Email"><input name="email" type="email" maxLength={254} autoComplete="email" defaultValue={appointment?.email} placeholder="patient@example.com" className={inputClass} /></Field>
           <div className="sm:col-span-2"><Field label="Booking note"><textarea name="note" rows={3} maxLength={2000} defaultValue={appointment?.note} className={`${inputClass} py-3`} /></Field></div>

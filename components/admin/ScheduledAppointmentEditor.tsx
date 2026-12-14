@@ -1,12 +1,13 @@
 "use client";
 
+import AdminDropdown from "@/components/admin/AdminDropdown";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { adminRequestHeaders } from "@/lib/admin-client-access";
 import type { WebsiteBookingRequest } from "@/lib/admin-booking-requests";
 import { preferredTime24 } from "@/lib/admin-calendar-requests";
 import { APPOINTMENTS_CHANGE_EVENT } from "@/lib/appointment-data";
 import {
-  appointmentActionWindow, appointmentInterval, doctorHasAppointmentConflict, preferredAppointmentDoctor,
+  appointmentActionWindow, appointmentInterval, canTransitionAppointment, doctorHasAppointmentConflict, preferredAppointmentDoctor,
   requiresAppointmentDoctor, scheduledDateManila, scheduledTimeManila, type ScheduledAppointment,
 } from "@/lib/admin-scheduling";
 
@@ -119,7 +120,7 @@ export default function ScheduledAppointmentEditor({ request, appointment, appoi
 
   function transition(status: "completed" | "cancelled" | "no-show") {
     if (appointment?.status !== "confirmed") return;
-    if ((status === "cancelled" && actionWindow !== "upcoming") || (status !== "cancelled" && actionWindow !== "past")) {
+    if (!canTransitionAppointment(status, actionWindow)) {
       setNotice({ text: "This action is not available at the scheduled time.", error: true });
       return;
     }
@@ -145,21 +146,21 @@ export default function ScheduledAppointmentEditor({ request, appointment, appoi
           </label>
           <label className="col-span-full grid min-w-0 gap-1 font-montserrat text-xs font-semibold">
             {doctorRequired ? "Doctor (required)" : "Doctor (optional)"}
-            <select required={doctorRequired} value={doctorId} onChange={(event) => { setDoctorId(event.target.value); setNotice(null); }} className={input}>
+            <AdminDropdown required={doctorRequired} value={doctorId} onChange={(event) => { setDoctorId(event.target.value); setNotice(null); }} className={input}>
               <option value="">{doctorRequired ? "Select a doctor" : "No doctor assigned"}</option>
               {doctorId && !selectedDoctor && <option value={doctorId}>Previously assigned doctor</option>}
               {doctors.map((doctor) => <option key={doctor.id} value={doctor.id} disabled={Boolean(interval && doctorHasAppointmentConflict(doctor.id, interval, appointments, appointment?.id))}>{doctor.name}</option>)}
-            </select>
+            </AdminDropdown>
           </label>
         </div>
       </fieldset>
       <div className="mt-4 flex flex-col-reverse flex-wrap gap-2 sm:flex-row sm:justify-end">
-        {!confirmCancellation && (!appointment || actionWindow === "upcoming" || actionWindow === "past") && <details ref={actionsRef} className="group relative z-10 min-w-48 font-montserrat text-xs">
+        {!confirmCancellation && (!appointment || actionWindow !== "invalid") && <details ref={actionsRef} className="group relative z-10 min-w-48 font-montserrat text-xs">
           <summary onClick={(event) => { if (busy) event.preventDefault(); }} aria-disabled={busy} className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-full border border-[#344b38]/20 bg-white px-5 font-semibold text-[#344b38] transition-all hover:bg-[#f3f5ef] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56] group-open:rounded-t-none group-open:rounded-b-xl group-open:bg-[#fffefa] [&::-webkit-details-marker]:hidden">
             Actions <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </summary>
           <div className="absolute bottom-full right-0 -mb-px w-full overflow-hidden rounded-t-xl border border-b-0 border-[#344b38]/20 bg-[#fffefa] p-1 shadow-lg motion-safe:animate-[fadeIn_150ms_ease-out]">
-            {appointment?.status === "confirmed" && actionWindow === "past" && <>
+            {appointment?.status === "confirmed" && (actionWindow === "ongoing" || actionWindow === "past") && <>
               <button type="button" disabled={busy} onClick={() => transition("completed")} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#344b38] hover:bg-[#eef1e9] disabled:opacity-50">Mark completed</button>
               <button type="button" disabled={busy} onClick={() => transition("no-show")} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#344b38] hover:bg-[#eef1e9] disabled:opacity-50">Mark no-show</button>
             </>}

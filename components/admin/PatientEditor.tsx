@@ -1,5 +1,7 @@
 "use client";
 
+import AdminDropdown from "@/components/admin/AdminDropdown";
+
 import { useEffect, type FormEvent, type ReactNode } from "react";
 import { PATIENT_STATUSES, type PatientInput, type PatientRecord } from "@/lib/patient-records";
 
@@ -45,7 +47,7 @@ export default function PatientEditor({ patient, saving, onClose, onSubmit }: {
         </div>
         <form onSubmit={submit} onInput={(event) => (event.target as HTMLInputElement).setCustomValidity("")} className="mt-6 grid gap-4 sm:grid-cols-2">
           <Field label="Full name"><input name="name" required autoFocus maxLength={160} autoComplete="name" defaultValue={patient?.name} className={inputClass} /></Field>
-          <Field label="Status"><select name="status" defaultValue={patient?.status ?? "New"} className={inputClass}>{PATIENT_STATUSES.map((status) => <option key={status}>{status}</option>)}</select></Field>
+          <Field label="Status"><AdminDropdown name="status" defaultValue={patient?.status ?? "New"} className={inputClass}>{PATIENT_STATUSES.map((status) => <option key={status}>{status}</option>)}</AdminDropdown></Field>
           <Field label="Phone"><input name="phone" type="tel" maxLength={32} autoComplete="tel" defaultValue={patient?.phone} placeholder="+63 9…" className={inputClass} /></Field>
           <Field label="Email"><input name="email" type="email" maxLength={254} autoComplete="email" defaultValue={patient?.email} placeholder="patient@example.com" className={inputClass} /></Field>
           <Field label="Birthday"><input name="birthday" type="date" defaultValue={patient?.birthday ?? ""} className={inputClass} /></Field>

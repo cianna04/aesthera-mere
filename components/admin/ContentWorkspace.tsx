@@ -1,5 +1,7 @@
 "use client";
 
+import AdminDropdown from "@/components/admin/AdminDropdown";
+
 import AdminCloseButton from "@/components/admin/AdminCloseButton";
 
 import { useMemo, useState, type FormEvent } from "react";
@@ -161,13 +163,13 @@ export default function ContentWorkspace({ initialEntries }: Props) {
           </label>
           <label className="block">
             <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Website status</span>
-            <select value={form.status} disabled={form.category !== "FAQ"} onChange={(event) => update("status", event.target.value as ContentStatus)} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835E] disabled:bg-[#F8F4EB]">
+            <AdminDropdown value={form.status} disabled={form.category !== "FAQ"} onChange={(event) => update("status", event.target.value as ContentStatus)} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835E] disabled:bg-[#F8F4EB]">
               <option value="draft">Draft</option>
               <option value="published">Published</option>
-            </select>
+            </AdminDropdown>
           </label>
         </div>
-        {form.category === "FAQ" && <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">FAQ section</span><select value={form.faqCategory} onChange={(event) => update("faqCategory", event.target.value as ContentEntry["faqCategory"])} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs">{FAQ_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>}
+        {form.category === "FAQ" && <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">FAQ section</span><AdminDropdown value={form.faqCategory} onChange={(event) => update("faqCategory", event.target.value as ContentEntry["faqCategory"])} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs">{FAQ_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</AdminDropdown></label>}
         <label className="block">
           <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Title *</span>
           <input required value={form.title} onChange={(event) => update("title", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835E]" placeholder="Enter a page title or FAQ question" />

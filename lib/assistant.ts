@@ -5,12 +5,15 @@ import { getPublicClinicDetails, getPublicFAQs, getPublicPromotions, getPublicRe
 import {
   asksAvailabilityQuestion,
   asksDoctorAvailability,
+  asksGeneralDoctorAvailability,
   doctorAvailabilityContext,
   doctorAvailabilityMessage,
   doctorFromQuestion,
   doctorReferenceFromQuestion,
+  generalDoctorAvailabilityMessage,
   isDoctorScheduleFollowUp,
   requestedWeekdays,
+  requestedRelativeDay,
   unavailableDoctorScheduleFollowUp,
   unknownDoctorAvailabilityMessage,
   unknownDoctorMessage,
@@ -580,6 +583,8 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
   const availabilityContext = doctorAvailabilityContext(contextId, doctors);
   const namedDoctor = doctorFromQuestion(q, doctors);
   const explicitDoctorReference = doctorReferenceFromQuestion(q);
+  const relativeDay = requestedRelativeDay(q);
+  const availabilityDays = relativeDay ? [relativeDay.day] : requestedWeekdays(q);
   const availabilityDoctor = namedDoctor ?? availabilityContext;
   const availabilityFollowUp = Boolean(availabilityContext) && !explicitDoctorReference && isDoctorScheduleFollowUp(q);
   if (priority === "emergency") return emergency(language);
@@ -587,8 +592,8 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
   if (priority === "privacy") return privacyReply(language);
   if (priority === "clinic_comparison") return clinicComparison(language);
   if (priority === "competitor_boundary") return competitorBoundary(language);
-  if (!doctorResult.available && (explicitDoctorReference || asksDoctorOverview(q) || /\b(?:doctor|doktor|physician)\b/.test(q)) && priority !== "medical") {
-    const bookingHandoff = asksAvailabilityQuestion(q) || isBookingIntent(q);
+  if (!doctorResult.available && (explicitDoctorReference || asksDoctorOverview(q) || asksGeneralDoctorAvailability(q) || /\b(?:doctor|doktor|physician)\b/.test(q)) && priority !== "medical") {
+    const bookingHandoff = asksAvailabilityQuestion(q) || asksGeneralDoctorAvailability(q) || isBookingIntent(q);
     const doctorAsked = explicitDoctorReference ? ` **${explicitDoctorReference}**` : "";
     return reply(language === "fil"
       ? `Hindi ko ma-load ang verified doctor profiles ngayon${doctorAsked ? `, kaya hindi ko ma-verify si${doctorAsked}` : ""}${bookingHandoff ? " o ma-confirm ang schedule" : ""}. ${bookingHandoff ? "Puwede kang mag-request sa Book Now; iko-confirm pa rin ng clinic ang doctor at time." : "Pakisubukan ulit mamaya o kontakin ang clinic para sa profile details."}`
@@ -601,14 +606,18 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
   }
   if ((priority === null || priority === "doctor_comparison") && explicitDoctorReference && !namedDoctor && asksAvailabilityQuestion(q)) {
     const clinicHours = byId.get("clinic-hours")!.answer;
-    return reply(unknownDoctorAvailabilityMessage(language, explicitDoctorReference, requestedWeekdays(q), clinicHours), { consult: true });
+    return reply(unknownDoctorAvailabilityMessage(language, explicitDoctorReference, availabilityDays, clinicHours), { consult: true });
   }
   // Availability can contain words such as "or" (Monday or Wednesday), which
   // must not be mistaken for a request to compare doctors.
   if ((priority === null || priority === "doctor_comparison") && (asksDoctorAvailability(q, namedDoctor) || availabilityFollowUp)) {
     const clinicHours = byId.get("clinic-hours")!.answer;
-    const availability = doctorAvailabilityMessage(language, availabilityDoctor!, requestedWeekdays(q), clinicHours);
+    const availability = doctorAvailabilityMessage(language, availabilityDoctor!, availabilityDays, clinicHours, relativeDay?.date);
     return reply(availability.text, { consult: true, contextId: availability.contextId });
+  }
+  if ((priority === null || priority === "doctor_comparison") && !explicitDoctorReference && asksGeneralDoctorAvailability(q)) {
+    const clinicHours = byId.get("clinic-hours")!.answer;
+    return reply(generalDoctorAvailabilityMessage(language, doctors, availabilityDays, clinicHours, relativeDay?.date), { consult: true });
   }
   if (priority === null && explicitDoctorReference && !namedDoctor && (asksDoctorProfile(q) || isBookingIntent(q))) {
     const bookingRequested = isBookingIntent(q);

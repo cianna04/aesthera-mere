@@ -1,5 +1,7 @@
 "use client";
 
+import AdminDropdown from "@/components/admin/AdminDropdown";
+
 import { useEffect, useMemo, useState } from "react";
 import { AdminLoadingRows } from "@/components/admin/AdminLoadingPlaceholders";
 import type { ReportRow } from "@/lib/admin-report-data";
@@ -321,18 +323,18 @@ export default function ReportsWorkspace() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <label className="min-w-[155px] font-montserrat text-[9px] font-semibold text-[#667168]">
               Reporting period
-              <select value={range} onChange={(event) => { setRange(event.target.value as DateRange); setPage(1); setBreakdownPage(1); }} className={`${inputClass} mt-1.5`}>
+              <AdminDropdown value={range} onChange={(event) => { setRange(event.target.value as DateRange); setPage(1); setBreakdownPage(1); }} className={`${inputClass} mt-1.5`}>
                 <option>30 days</option>
                 <option>90 days</option>
                 <option>All time</option>
-              </select>
+              </AdminDropdown>
             </label>
             <label className="min-w-[175px] font-montserrat text-[9px] font-semibold text-[#667168]">
               Export format
-              <select value={exportFormat} onChange={(event) => setExportFormat(event.target.value as ExportFormat)} className={`${inputClass} mt-1.5`}>
+              <AdminDropdown value={exportFormat} onChange={(event) => setExportFormat(event.target.value as ExportFormat)} className={`${inputClass} mt-1.5`}>
                 <option value="excel">Excel-compatible CSV</option>
                 <option value="pdf">PDF download</option>
-              </select>
+              </AdminDropdown>
             </label>
             <button type="button" onClick={exportReport} disabled={!hydrated || filteredAppointments.length === 0} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#344c38] px-5 font-montserrat text-[9px] font-bold uppercase tracking-[0.1em] text-white shadow-[0_10px_30px_-14px_rgba(42,66,47,0.65)] transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[#263a2b] hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344c38] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M12 3v12m0 0 4-4m-4 4-4-4" /><path d="M5 17v3h14v-3" /></svg>
@@ -411,7 +413,7 @@ export default function ReportsWorkspace() {
               <label className="sr-only" htmlFor="report-search">Search booking reports</label>
               <input id="report-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search patient, treatment, source…" className={inputClass} />
               <label className="sr-only" htmlFor="report-status">Filter booking reports by status</label>
-              <select id="report-status" value={status} onChange={(event) => { setStatus(event.target.value as (typeof statuses)[number]); setPage(1); }} className={inputClass}>{statuses.map((item) => <option key={item}>{item}</option>)}</select>
+              <AdminDropdown id="report-status" value={status} onChange={(event) => { setStatus(event.target.value as (typeof statuses)[number]); setPage(1); }} className={inputClass}>{statuses.map((item) => <option key={item}>{item}</option>)}</AdminDropdown>
             </div>
           </div>
           {pageAppointments.length ? <div className="overflow-x-auto">

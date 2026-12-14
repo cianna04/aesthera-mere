@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
-import { appointmentActionWindow, appointmentInterval, doctorHasAppointmentConflict, parseManilaSchedule, parseAppointmentTransition, preferredAppointmentDoctor, requiresAppointmentDoctor, scheduledDateManila, scheduledTimeManila } from "../lib/admin-scheduling.ts";
+import { appointmentActionWindow, appointmentInterval, canTransitionAppointment, doctorHasAppointmentConflict, parseManilaSchedule, parseAppointmentTransition, preferredAppointmentDoctor, requiresAppointmentDoctor, scheduledDateManila, scheduledTimeManila } from "../lib/admin-scheduling.ts";
 
 const requestId = "11111111-1111-4111-8111-111111111111";
 const appointmentId = "22222222-2222-4222-8222-222222222222";
@@ -53,13 +53,18 @@ test("doctor conflict check ignores the current appointment but blocks overlappi
   assert.equal(doctorHasAppointmentConflict("dr-raine", appointmentInterval("2026-12-10", "11:45")!, existing), false);
 });
 
-test("upcoming appointments can be rescheduled or cancelled; no-show waits until the slot ends", () => {
+test("upcoming appointments can be rescheduled or cancelled; no-show waits until the slot starts", () => {
   const start = "2026-12-29T03:00:00Z";
   const end = "2026-12-29T03:30:00Z";
   assert.equal(appointmentActionWindow(start, end, Date.parse("2026-12-29T02:59:59Z")), "upcoming");
   assert.equal(appointmentActionWindow(start, end, Date.parse(start)), "ongoing");
   assert.equal(appointmentActionWindow(start, end, Date.parse(end)), "past");
   assert.equal(appointmentActionWindow("invalid", end), "invalid");
+  assert.equal(canTransitionAppointment("no-show", "upcoming"), false);
+  assert.equal(canTransitionAppointment("no-show", "ongoing"), true);
+  assert.equal(canTransitionAppointment("completed", "ongoing"), true);
+  assert.equal(canTransitionAppointment("cancelled", "ongoing"), false);
+  assert.equal(canTransitionAppointment("cancelled", "upcoming"), true);
 });
 
 test("only confirmed appointments can be completed, cancelled or marked no-show", () => {

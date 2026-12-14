@@ -43,6 +43,10 @@ export function appointmentActionWindow(startsAt: string, endsAt: string, now = 
   return "past" as const;
 }
 
+export function canTransitionAppointment(status: "completed" | "cancelled" | "no-show", window: ReturnType<typeof appointmentActionWindow>) {
+  return status === "cancelled" ? window === "upcoming" : window === "ongoing" || window === "past";
+}
+
 export function appointmentInterval(date: string, startTime: string) {
   const local = `${date}T${startTime}`;
   if (!dateTime.test(local)) return null;
