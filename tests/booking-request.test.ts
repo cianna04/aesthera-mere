@@ -3,11 +3,11 @@ import test from "node:test";
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
 import { parseBookingRequest } from "../lib/booking-request.ts";
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
-import { preferredSlotsForDoctor } from "../lib/booking-availability.ts";
+import { availableDoctorSlots, preferredSlotsForDoctor } from "../lib/booking-availability.ts";
 
 const valid = {
   firstName: "Maria", lastName: "Reyes", phone: "+63 917 123 4567",
-  email: "MARIA@example.com", date: "2026-12-08", time: "10:00 AM",
+  email: "MARIA@example.com", date: "2026-12-08", time: "11:00 AM",
   appointmentType: "consultation", consultationType: "in-clinic",
   treatment: "", doctor: "", notes: "First visit", privacyAccepted: true,
 };
@@ -21,7 +21,7 @@ test("accepts and normalizes a valid booking request", () => {
 });
 
 test("rejects malformed, past, and non-calendar dates", () => {
-  for (const date of ["2026-12-06", "2026-02-30", "2026-12-8"]) {
+  for (const date of ["2026-12-06", "2026-02-30", "2026-12-8", "2026-12-09"]) {
     assert.equal(parseBookingRequest({ ...valid, date }, now), null);
   }
 });
@@ -34,7 +34,9 @@ test("requires consent and a selected treatment for treatment bookings", () => {
 
 test("rejects unsupported time slots and oversized notes", () => {
   assert.equal(parseBookingRequest({ ...valid, time: "9:00 PM" }, now), null);
-  assert.equal(parseBookingRequest({ ...valid, doctor: "Dr. Dan", time: "9:30 AM" }, now)?.time, "9:30 AM");
+  assert.equal(parseBookingRequest({ ...valid, doctor: "Dr. Dan", time: "10:30 AM" }, now), null);
+  assert.equal(parseBookingRequest({ ...valid, doctor: "Dr. Dan", time: "7:30 PM" }, now)?.time, "7:30 PM");
+  assert.equal(parseBookingRequest({ ...valid, time: "8:00 PM" }, now), null);
   assert.equal(parseBookingRequest({ ...valid, doctor: "Dr. Dan", time: "9:15 AM" }, now), null);
   assert.equal(parseBookingRequest({ ...valid, notes: "x".repeat(2001) }, now), null);
   assert.equal(parseBookingRequest({ ...valid, notes: "First line\r\nSecond line" }, now)?.notes, "First line\nSecond line");
@@ -47,10 +49,25 @@ test("doctor time choices follow saved weekdays, hours, and leave", () => {
     weeklySchedule: [{ day: "Monday", enabled: true, startTime: "10:00", endTime: "12:00" }],
     leaveStartDate: null, leaveEndDate: null,
   };
-  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", doctor), ["10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM"]);
-  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, weeklySchedule: [{ day: "Monday", enabled: true, startTime: "09:00", endTime: "10:00" }] }), ["9:00 AM", "9:30 AM"]);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", doctor), ["11:00 AM", "11:30 AM"]);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, weeklySchedule: [{ day: "Monday", enabled: true, startTime: "09:00", endTime: "10:00" }] }), []);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-16", { ...doctor, weeklySchedule: [{ day: "Wednesday", enabled: true, startTime: "11:00", endTime: "20:00" }] }), []);
   assert.deepEqual(preferredSlotsForDoctor("2026-12-15", doctor), []);
   assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, leaveStartDate: "2026-12-14", leaveEndDate: "2026-12-15" }), []);
   assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, weeklySchedule: [] }), []);
-  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, scheduleVerified: false }), []);
+  const clinicSlots = preferredSlotsForDoctor("2026-12-14", { ...doctor, scheduleVerified: false });
+  assert.equal(clinicSlots[0], "11:00 AM");
+  assert.equal(clinicSlots.at(-1), "7:30 PM");
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-16", { ...doctor, scheduleVerified: false }), []);
+});
+
+test("confirmed appointment hides every overlapping doctor slot, not the adjacent slot", () => {
+  const doctor = { id: "doctor-1", name: "Dr. Test", shortName: "Dr. Test",
+    scheduleVerified: false, weeklySchedule: [], leaveStartDate: null, leaveEndDate: null };
+  const slots = availableDoctorSlots("2026-12-14", doctor, [
+    { starts_at: "2026-12-14T03:15:00Z", ends_at: "2026-12-14T03:45:00Z" },
+  ]);
+  assert.equal(slots.includes("11:00 AM"), false);
+  assert.equal(slots.includes("11:30 AM"), false);
+  assert.equal(slots.includes("12:00 PM"), true);
 });

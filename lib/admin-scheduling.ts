@@ -1,3 +1,6 @@
+// @ts-expect-error Node's TypeScript test runner requires the explicit extension.
+import { clinicBookingMinutes, isClinicBookingDay } from "./clinic-booking-hours.ts";
+
 export const APPOINTMENT_STATUSES = ["confirmed", "completed", "cancelled", "no-show"] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
@@ -35,11 +38,24 @@ export function appointmentInterval(date: string, startTime: string) {
   const local = `${date}T${startTime}`;
   if (!dateTime.test(local)) return null;
   const dateCheck = new Date(`${date}T00:00:00Z`);
-  if (!Number.isFinite(dateCheck.getTime()) || dateCheck.toISOString().slice(0, 10) !== date) return null;
+  if (!Number.isFinite(dateCheck.getTime()) || dateCheck.toISOString().slice(0, 10) !== date || !isClinicBookingDay(date)) return null;
+  const [hour, minute] = startTime.split(":").map(Number);
+  if (!clinicBookingMinutes(hour * 60 + minute, APPOINTMENT_DURATION_MINUTES)) return null;
   const start = new Date(`${local}:00+08:00`);
   const end = new Date(start.getTime() + APPOINTMENT_DURATION_MINUTES * 60_000);
   if (scheduledDateManila(end.toISOString()) !== date) return null;
   return { startsAt: start.toISOString(), endsAt: end.toISOString() };
+}
+
+export function doctorHasAppointmentConflict(
+  doctorId: string, interval: { startsAt: string; endsAt: string },
+  appointments: readonly Pick<ScheduledAppointment, "id" | "doctor_id" | "starts_at" | "ends_at" | "status">[],
+  excludeAppointmentId?: string,
+) {
+  const start = Date.parse(interval.startsAt);
+  const end = Date.parse(interval.endsAt);
+  return appointments.some((item) => item.id !== excludeAppointmentId && item.status === "confirmed" &&
+    item.doctor_id === doctorId && start < Date.parse(item.ends_at) && end > Date.parse(item.starts_at));
 }
 
 export function requiresAppointmentDoctor(

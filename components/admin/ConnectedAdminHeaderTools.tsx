@@ -7,6 +7,7 @@ import type { WebsiteBookingRequest } from "@/lib/admin-booking-requests";
 import { BOOKING_REQUEST_VIEWED_EVENT, OPEN_BOOKING_REQUEST_EVENT, requestedTime } from "@/lib/admin-calendar-requests";
 import { APPOINTMENTS_CHANGE_EVENT } from "@/lib/appointment-data";
 import AdminCloseButton from "@/components/admin/AdminCloseButton";
+import { AdminLoadingRows } from "@/components/admin/AdminLoadingPlaceholders";
 
 function requestedSchedule(request: WebsiteBookingRequest) {
   const date = new Date(`${request.preferred_date}T12:00:00+08:00`);
@@ -141,7 +142,7 @@ export default function ConnectedAdminHeaderTools({ appointmentsHref }: { appoin
         </div>
         <AdminCloseButton onClick={close} label="Close notifications" />
       </div>
-      {state === "loading" && <p role="status" className="px-4 py-5 font-montserrat text-sm">Loading notifications…</p>}
+      {state === "loading" && <AdminLoadingRows label="notifications" count={2} />}
       {state === "error" && <p role="status" className="px-4 py-5 font-montserrat text-sm">Notifications couldn’t load. Open the bell again to retry.</p>}
       {state === "ready" && !pending.length && <p className="px-4 py-5 font-montserrat text-sm text-[#566357]">No pending booking requests.</p>}
       {state === "ready" && pending.length > 0 && <ul className="scrollbar-hidden max-h-[min(22rem,55dvh)] overflow-y-auto overscroll-contain">

@@ -1,4 +1,6 @@
 import type { DoctorProfile } from "@/types/doctor";
+// @ts-expect-error Node's TypeScript test runner requires the explicit extension.
+import { clinicBookingMinutes, clinicBookingTimeLabels, isClinicBookingDay } from "./clinic-booking-hours.ts";
 
 export type BookingDoctor = Pick<DoctorProfile, "id" | "name" | "shortName" | "weeklySchedule" | "scheduleVerified" | "leaveStartDate" | "leaveEndDate">;
 
@@ -17,13 +19,13 @@ function minutes(value: string) {
   return (match[3] ? hour % 12 + (match[3] === "PM" ? 12 : 0) : hour) * 60 + minute;
 }
 
-/** Preferred 30-minute starts within a doctor's saved working hours. */
+/** Verified schedules narrow the clinic hours; unverified schedules use clinic hours. */
 export function preferredSlotsForDoctor(date: string, doctor: BookingDoctor) {
-  if (!doctor.scheduleVerified) return [];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  if (!isClinicBookingDay(date)) return [];
   const parsed = new Date(`${date}T12:00:00Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return [];
   if (doctor.leaveStartDate && doctor.leaveEndDate && date >= doctor.leaveStartDate && date <= doctor.leaveEndDate) return [];
+  if (!doctor.scheduleVerified) return clinicBookingTimeLabels();
   const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(parsed);
   const workingDay = doctor.weeklySchedule.find((item) => item.day.toLowerCase() === weekday.toLowerCase());
   if (!workingDay?.enabled) return [];
@@ -32,7 +34,25 @@ export function preferredSlotsForDoctor(date: string, doctor: BookingDoctor) {
   if (start === null || end === null || end <= start) return [];
   const slots: string[] = [];
   for (let time = Math.ceil(start / 30) * 30; time + 30 <= end; time += 30) {
+    if (!clinicBookingMinutes(time)) continue;
     slots.push(timeLabel(time));
   }
   return slots;
+}
+
+/** Expose only open times; appointment and patient details stay on the server. */
+export function availableDoctorSlots(date: string, doctor: BookingDoctor, appointments: readonly { starts_at: string; ends_at: string }[]) {
+  const dayStart = Date.parse(`${date}T00:00:00+08:00`);
+  return preferredSlotsForDoctor(date, doctor).filter((slot) => {
+    const startMinutes = minutes(slot);
+    if (startMinutes === null) return false;
+    const startsAt = dayStart + startMinutes * 60_000;
+    const endsAt = startsAt + 30 * 60_000;
+    return !appointments.some((appointment) => {
+      const occupiedStart = Date.parse(appointment.starts_at);
+      const occupiedEnd = Date.parse(appointment.ends_at);
+      return Number.isFinite(occupiedStart) && Number.isFinite(occupiedEnd) &&
+        startsAt < occupiedEnd && endsAt > occupiedStart;
+    });
+  });
 }

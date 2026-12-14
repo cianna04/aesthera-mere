@@ -1,5 +1,6 @@
 
 import Hero from "@/components/Hero";
+import HomeSectionFallback from "@/components/HomeSectionFallback";
 import MeetOurDoctors from "@/components/MeetOurDoctors";
 import Treatments from "@/components/Treatments";
 import Results from "@/components/Results";
@@ -48,12 +49,12 @@ export default async function Home() {
 
       <main id="top">
         {/* 1. Hero */}
-        <Suspense fallback={<div className="min-h-[650px] bg-[#4C5534] lg:min-h-[730px]" aria-label="Loading homepage hero" />}>
+        <Suspense fallback={<HomeSectionFallback label="homepage hero" variant="hero" className="min-h-[650px] lg:min-h-[730px]" />}>
           <HomeHero />
         </Suspense>
 
         {/* 2. Meet Our Doctors */}
-        <Suspense fallback={<div className="min-h-[520px] bg-[#FFFCF3]" aria-label="Loading doctors" />}>
+        <Suspense fallback={<HomeSectionFallback label="doctors" className="min-h-[520px]" />}>
           <HomeDoctors />
         </Suspense>
 
@@ -63,22 +64,22 @@ export default async function Home() {
         </div>
 
         {/* 4. Treatment Results */}
-        <Suspense fallback={<div className="min-h-[480px] bg-[#FFFCF3]" aria-label="Loading results" />}>
+        <Suspense fallback={<HomeSectionFallback label="results" className="min-h-[480px]" />}>
           <HomeResults />
         </Suspense>
 
         {/* 5. Client Testimonials */}
-        <Suspense fallback={<div className="min-h-[450px] bg-[#FFFCF3]" aria-label="Loading testimonials" />}>
+        <Suspense fallback={<HomeSectionFallback label="testimonials" className="min-h-[450px]" />}>
           <HomeTestimonials />
         </Suspense>
 
         {/* 6. About Aesthera */}
-        <Suspense fallback={<div className="min-h-[500px] bg-[#FFFCF3]" aria-label="Loading About section" />}>
+        <Suspense fallback={<HomeSectionFallback label="About section" variant="split" className="min-h-[500px]" />}>
           <HomeAbout />
         </Suspense>
 
         {/* 7. Our Promotions */}
-        <Suspense fallback={<div className="min-h-[480px] bg-[#FFFCF3]" aria-label="Loading promotions" />}>
+        <Suspense fallback={<HomeSectionFallback label="promotions" className="min-h-[480px]" />}>
           <HomePromos />
         </Suspense>
 

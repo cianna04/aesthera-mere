@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type SVGProps } from "react";
 import AdminSelect from "@/components/admin/AdminSelect";
+import { AdminLoadingCards, AdminLoadingRows } from "@/components/admin/AdminLoadingPlaceholders";
 import PatientEditor from "@/components/admin/PatientEditor";
 import { clinicWorkspaceHref } from "@/lib/admin-role-access";
 import { suggestedBookings, type PatientBooking, type PatientBookingLink, type PatientHistory } from "@/lib/patient-history";
@@ -250,7 +251,11 @@ export default function PatientsWorkspace() {
     finally { setSaving(false); }
   }
 
-  if (state === "loading") return <main className="p-8 font-montserrat text-sm text-[#667068]">Loading patient records…</main>;
+  if (state === "loading") return <main className="px-5 pb-16 pt-7 sm:px-8 lg:px-10 lg:pt-10"><div className="mx-auto max-w-[1460px]">
+    <h1 className="font-seasons text-[clamp(2.4rem,4vw,3.7rem)] text-[#2e4433]">Patients</h1>
+    <div className="mt-7"><AdminLoadingCards label="patient summary" count={4} /></div>
+    <section className="mt-5 overflow-hidden rounded-[24px] border border-[#334b39]/10 bg-white/75"><AdminLoadingRows label="patient records" count={5} /></section>
+  </div></main>;
   if (state === "locked") return <main className="p-8"><section className="rounded-2xl border border-[#80755F]/20 bg-[#F7F2E8] p-6"><h1 className="font-seasons text-3xl text-[#304534]">Secure patient access is needed</h1><p className="mt-2 font-montserrat text-xs leading-6 text-[#667068]">Patient records require an approved Supabase Auth session.</p></section></main>;
   if (state === "error") return <main className="p-8"><div role="alert" className="rounded-2xl border border-[#9a4d42]/20 bg-[#f7e9e5] p-6 font-montserrat text-xs text-[#8d4a40]">{message}<button type="button" onClick={() => void load()} className="ml-4 underline">Try again</button></div></main>;
 

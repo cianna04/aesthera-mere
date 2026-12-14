@@ -1,6 +1,7 @@
 import ResultsWorkspace from "@/components/admin/ResultsWorkspace";
 import { getTreatmentResults } from "@/lib/results";
 import { Suspense } from "react";
+import AdminLoading from "@/app/admin/loading";
 
 export const metadata = {
   title: "Results | Aesthera Mère Admin",
@@ -12,7 +13,7 @@ async function ResultDraftWorkspace() {
 }
 
 export default function AdminResultsPage() {
-  return <Suspense fallback={<div className="p-8">Loading treatment results…</div>}>
+  return <Suspense fallback={<AdminLoading title="Results" />}>
     <ResultDraftWorkspace />
   </Suspense>;
 }

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { clinicWorkspaceHref } from "@/lib/admin-role-access";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminSelect from "@/components/admin/AdminSelect";
+import { AdminLoadingCards } from "@/components/admin/AdminLoadingPlaceholders";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { type BookingStatus, type WebsiteBookingRequest } from "@/lib/admin-booking-requests";
 import { calendarRequests, parseCalendarRange, requestedTime } from "@/lib/admin-calendar-requests";
@@ -169,8 +170,8 @@ export default function WebsiteRequestsCalendar() {
             </div>
           </div>
 
-          {state === "loading" && <p role="status" className="border-t border-[#334b39]/8 p-8 font-montserrat text-xs text-[#667068]">Loading website requests…</p>}
-          {state === "locked" && <div className="border-t border-[#334b39]/8 p-8"><h2 className="font-seasons text-2xl text-[#334b38]">Secure admin access is needed</h2><p className="mt-2 font-montserrat text-xs leading-6 text-[#667068]">Website requests require an approved Supabase Auth session. Admin sign-in is not connected to Supabase yet.</p></div>}
+          {state === "loading" && <div className="border-t border-[#334b39]/8 bg-[#fbfaf7] p-4"><AdminLoadingCards label="website requests" /></div>}
+          {state === "locked" && <div className="border-t border-[#334b39]/8 p-8"><h2 className="font-seasons text-2xl text-[#334b38]">Secure admin access is needed</h2><p className="mt-2 font-montserrat text-xs leading-6 text-[#667068]">Sign in with an authorized Admin or Super Admin account to view website requests.</p></div>}
           {state === "error" && <p role="alert" className="border-t border-[#334b39]/8 p-8 font-montserrat text-xs text-[#8d4a40]">{error} <button type="button" onClick={() => void load()} className="ml-1 min-h-11 rounded px-2 font-semibold underline">Try again</button></p>}
           {state === "ready" && <>
             {truncated && <p role="alert" className="mx-5 mb-4 rounded-xl bg-[#f3eadb] p-4 font-montserrat text-[10px] text-[#765c37]">More than 1,000 requests match this period. Use a shorter calendar view to see the remaining requests.</p>}

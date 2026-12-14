@@ -38,13 +38,16 @@ export async function POST(request: Request) {
     if ((kind !== "desktop" && kind !== "mobile") || typeof index !== "number" || !Number.isInteger(index)) {
       return fail("Invalid image slot.", 400);
     }
-    if (change.action !== "replace" && change.action !== "move" && change.action !== "add" && change.action !== "remove") {
+    if (change.action !== "replace" && change.action !== "move" && change.action !== "reorder" && change.action !== "add" && change.action !== "remove") {
       return fail("Invalid homepage image change.", 400);
     }
     if ((change.action === "replace" || change.action === "add") && typeof change.image !== "string") {
       return fail("Choose an image first.", 400);
     }
     if (change.action === "move" && change.direction !== -1 && change.direction !== 1) return fail("Invalid slide order.", 400);
+    if (change.action === "reorder" && (typeof change.targetIndex !== "number" || !Number.isInteger(change.targetIndex))) {
+      return fail("Invalid slide order.", 400);
+    }
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SECRET_KEY;
@@ -80,6 +83,11 @@ export async function POST(request: Request) {
       const target = index + (change.direction as number);
       if (target < 0 || target >= slides.length) return fail("Invalid slide order.", 400);
       [slides[index], slides[target]] = [slides[target], slides[index]];
+    } else if (change.action === "reorder") {
+      const target = change.targetIndex as number;
+      if (target < 0 || target >= slides.length || target === index) return fail("Invalid slide order.", 400);
+      const [slide] = slides.splice(index, 1);
+      slides.splice(target, 0, slide);
     } else {
       if (slides.length === 1) return fail("Keep at least one picture in the slideshow.", 400);
       slides.splice(index, 1);

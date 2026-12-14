@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import SettingsWorkspace from "@/components/admin/SettingsWorkspace";
 import { getContentEntries } from "@/lib/site-content";
 import { Suspense } from "react";
+import AdminLoading from "@/app/admin/loading";
 
 export const metadata: Metadata = {
   title: "Settings | Aesthera Mère Admin",
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default function SettingsPage() {
-  return <Suspense fallback={<div className="p-8" aria-label="Loading clinic settings">Loading settings…</div>}><SettingsContent /></Suspense>;
+  return <Suspense fallback={<AdminLoading title="Settings" />}><SettingsContent /></Suspense>;
 }
 
 async function SettingsContent() {

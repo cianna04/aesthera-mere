@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AdminLoadingCards, AdminLoadingRows } from "@/components/admin/AdminLoadingPlaceholders";
 import { adminRequestHeaders } from "@/lib/admin-client-access";
 import { clinicWorkspaceHref } from "@/lib/admin-role-access";
 import type { WebsiteBookingRequest } from "@/lib/admin-booking-requests";
@@ -59,7 +60,8 @@ export default function ConnectedOverviewWorkspace({ treatmentCount, categoryCou
 
   return <main className="px-5 pb-16 pt-7 text-[#304534] sm:px-8 lg:px-10 lg:pt-10"><div className="mx-auto max-w-[1460px]">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Clinic operations</p><h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none">Overview</h1></div></header>
-    {state === "loading" && <p role="status" className="mt-8 rounded-2xl bg-white/75 p-6 font-montserrat text-xs">Loading clinic schedule…</p>}
+    {state === "loading" && <><div className="mt-7"><AdminLoadingCards label="clinic schedule" /></div>
+      <section className="mt-5 overflow-hidden rounded-[24px] border border-[#334b39]/10 bg-white/80"><AdminLoadingRows label="upcoming appointments" count={3} /></section></>}
     {state === "locked" && <p role="alert" className="mt-8 rounded-2xl bg-white/75 p-6 font-montserrat text-xs">An authorized admin session is required to view booking activity. <Link href={`/admin/login?next=${encodeURIComponent(pathname)}`} className="underline">Sign in</Link> to continue.</p>}
     {state === "error" && <p role="alert" className="mt-8 rounded-2xl bg-white/75 p-6 font-montserrat text-xs">Scheduling data could not be loaded. Try refreshing. <button type="button" onClick={() => void load()} className="ml-1 min-h-11 rounded px-2 font-semibold underline">Try again</button></p>}
     {state === "ready" && <>

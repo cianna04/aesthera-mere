@@ -1,11 +1,54 @@
 import { createClient } from "@supabase/supabase-js";
 import { parseBookingRequest } from "@/lib/booking-request";
-import { preferredSlotsForDoctor, type BookingDoctor } from "@/lib/booking-availability";
+import { availableDoctorSlots, type BookingDoctor } from "@/lib/booking-availability";
+import { isClinicBookingDay } from "@/lib/clinic-booking-hours";
 
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const error = (message: string, status: number) => Response.json({ error: message }, { status, headers });
 const submissionId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const success = (id: string, status: 200 | 201) => Response.json({ id }, { status, headers });
+
+type DoctorRow = { id: string; name: string; short_name: string; weekly_schedule: BookingDoctor["weeklySchedule"]; schedule_verified: boolean; leave_start_date: string | null; leave_end_date: string | null };
+
+function asBookingDoctor(profile: DoctorRow): BookingDoctor {
+  return { id: profile.id, name: profile.name, shortName: profile.short_name,
+    weeklySchedule: profile.weekly_schedule, scheduleVerified: profile.schedule_verified,
+    leaveStartDate: profile.leave_start_date, leaveEndDate: profile.leave_end_date };
+}
+
+async function openDoctorSlots(date: string, doctor: BookingDoctor) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) return null;
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const start = new Date(`${date}T00:00:00+08:00`);
+  const end = new Date(start.getTime() + 86_400_000);
+  const { data, error: scheduleError } = await db.from("appointments")
+    .select("starts_at,ends_at").eq("doctor_id", doctor.id).eq("status", "confirmed")
+    .lt("starts_at", end.toISOString()).gt("ends_at", start.toISOString());
+  if (scheduleError) return null;
+  return availableDoctorSlots(date, doctor, data ?? []);
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const date = searchParams.get("date") ?? "";
+  const doctorId = searchParams.get("doctorId") ?? "";
+  if (!isClinicBookingDay(date) || !/^[a-z0-9-]{1,100}$/.test(doctorId)) return error("Invalid availability request.", 400);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) return error("Doctor availability is unavailable.", 503);
+  try {
+    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error: doctorError } = await db.from("doctor_profiles")
+      .select("id,name,short_name,weekly_schedule,schedule_verified,leave_start_date,leave_end_date")
+      .eq("id", doctorId).eq("is_published", true).maybeSingle();
+    if (doctorError) return error("Doctor availability is unavailable.", 503);
+    if (!data) return error("Doctor not found.", 404);
+    const slots = await openDoctorSlots(date, asBookingDoctor(data));
+    return slots ? Response.json({ slots }, { headers }) : error("Doctor availability is unavailable.", 503);
+  } catch { return error("Doctor availability is unavailable.", 503); }
+}
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
@@ -57,14 +100,9 @@ export async function POST(request: Request) {
       if (doctorError) return error("Doctor availability is temporarily unavailable. Please try again.", 503);
       const profile = profiles?.find((item) => (item.short_name || item.name) === booking.doctor);
       if (!profile) return error("Please choose a listed doctor.", 400);
-      const doctor: BookingDoctor = {
-        id: profile.id, name: profile.name, shortName: profile.short_name,
-        weeklySchedule: profile.weekly_schedule, scheduleVerified: profile.schedule_verified, leaveStartDate: profile.leave_start_date,
-        leaveEndDate: profile.leave_end_date,
-      };
-      if (!preferredSlotsForDoctor(booking.date, doctor).some((slot) => slot === booking.time)) {
-        return error("That doctor has no preferred time on this date. Please choose another time.", 409);
-      }
+      const slots = await openDoctorSlots(booking.date, asBookingDoctor(profile));
+      if (!slots) return error("Doctor availability is temporarily unavailable. Please try again.", 503);
+      if (!slots.includes(booking.time)) return error("That doctor is already booked or unavailable at this time. Please choose another time.", 409);
     }
     const { data, error: insertError } = await supabase.from("booking_requests").insert({
       ...fields,

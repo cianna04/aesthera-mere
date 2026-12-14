@@ -1,13 +1,14 @@
 import ContentWorkspace from "@/components/admin/ContentWorkspace";
 import { getContentEntries } from "@/lib/site-content";
 import { Suspense } from "react";
+import AdminLoading from "@/app/admin/loading";
 
 export const metadata = {
   title: "Content | Aesthera Mère Admin",
 };
 
 export default function AdminContentPage() {
-  return <Suspense fallback={<div className="min-h-screen bg-[#FFFCF3]" aria-label="Loading content editor" />}><AdminContentData /></Suspense>;
+  return <Suspense fallback={<AdminLoading title="Content" />}><AdminContentData /></Suspense>;
 }
 
 async function AdminContentData() {

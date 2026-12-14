@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { AdminLoadingRows } from "@/components/admin/AdminLoadingPlaceholders";
 import type { ReportRow } from "@/lib/admin-report-data";
 
 type ReportStatus = ReportRow["status"];
@@ -427,7 +428,7 @@ export default function ReportsWorkspace() {
                 <td className="px-5 py-4"><StatusBadge status={appointment.status} /></td>
               </tr>)}</tbody>
             </table>
-          </div> : <EmptyReport message={hydrated ? "No bookings match these filters." : "Loading saved bookings…"} />}
+          </div> : hydrated ? <EmptyReport message="No bookings match these filters." /> : <AdminLoadingRows label="saved bookings" count={5} />}
           <div className="flex flex-col gap-3 border-t border-[#334b39]/8 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="font-montserrat text-[8px] text-[#899089]">
               <p>{filteredAppointments.length ? `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, filteredAppointments.length)} of ${filteredAppointments.length}` : "No results to display"}</p>

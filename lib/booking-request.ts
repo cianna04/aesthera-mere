@@ -1,7 +1,7 @@
-export const BOOKING_TIME_SLOTS = [
-  "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM", "1:00 PM", "1:30 PM",
-  "2:00 PM", "2:30 PM", "3:00 PM", "3:30 PM", "4:00 PM",
-] as const;
+// @ts-expect-error Node's TypeScript test runner requires the explicit extension.
+import { clinicBookingTimeLabels, isClinicBookingDay } from "./clinic-booking-hours.ts";
+
+export const BOOKING_TIME_SLOTS = clinicBookingTimeLabels();
 
 export type BookingRequest = {
   firstName: string;
@@ -52,10 +52,8 @@ export function parseBookingRequest(input: unknown, now = new Date()): BookingRe
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const [year, month, day] = date.split("-").map(Number);
   const parsedDate = new Date(Date.UTC(year, month - 1, day));
-  if (parsedDate.toISOString().slice(0, 10) !== date || date < manilaToday(now)) return null;
-  if (doctor
-    ? !/^(?:1[0-2]|[1-9]):(?:00|30) (?:AM|PM)$/.test(time)
-    : !BOOKING_TIME_SLOTS.some((slot) => slot === time)) return null;
+  if (parsedDate.toISOString().slice(0, 10) !== date || date < manilaToday(now) || !isClinicBookingDay(date)) return null;
+  if (!BOOKING_TIME_SLOTS.includes(time)) return null;
   if (value.privacyAccepted !== true) return null;
   if (value.appointmentType !== "consultation" && value.appointmentType !== "treatment") return null;
   if (value.appointmentType === "consultation") {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import HomepageWorkspace from "@/components/admin/HomepageWorkspace";
 import { getHomepageHero } from "@/lib/homepage-hero";
+import AdminLoading from "@/app/admin/loading";
 
 export const metadata: Metadata = {
   title: "Homepage | Aesthera Mère Admin",
@@ -13,7 +14,7 @@ async function HomepageEditor() {
 }
 
 export default function AdminHomepagePage() {
-  return <Suspense fallback={<main className="min-h-screen bg-[#FFFCF3] p-8" aria-label="Loading homepage images" />}>
+  return <Suspense fallback={<AdminLoading title="Homepage" />}>
     <HomepageEditor />
   </Suspense>;
 }

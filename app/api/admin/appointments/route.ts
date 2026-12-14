@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     const db = await authorizeBookingAdmin(request);
     if (!db) return fail("Unauthorized.", 401);
     const parsed = parseManilaSchedule(await readBody(request));
-    if (!parsed) return fail("Choose a valid date and start time that leave room for the appointment on the same day.", 400);
+    if (!parsed) return fail("Choose a day other than Wednesday and a start time between 11:00 AM and 7:30 PM.", 400);
     if (Date.parse(parsed.startsAt) <= Date.now()) return fail("Choose a future appointment time.", 400);
     if (!parsed.doctorId) {
       const { data: booking, error: bookingError } = await db.from("booking_requests")
@@ -95,7 +95,6 @@ export async function POST(request: Request) {
         .eq("id", parsed.doctorId).eq("is_published", true).maybeSingle();
       if (doctorError) return fail("Unable to check doctor availability.", 503);
       if (!doctor) return fail("Doctor is unavailable", 409);
-      if (!doctor.schedule_verified) return fail("Verify this doctor’s working hours or choose another doctor.", 409);
       const unavailable = doctorScheduleError(doctor as SchedulingDoctor, parsed.startsAt, parsed.endsAt);
       if (unavailable) return fail(unavailable, 409);
     }

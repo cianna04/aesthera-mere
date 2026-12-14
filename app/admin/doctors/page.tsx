@@ -1,6 +1,7 @@
 import DoctorsWorkspace from "@/components/admin/DoctorsWorkspace";
 import { getDoctorProfiles } from "@/lib/doctors";
 import { Suspense } from "react";
+import AdminLoading from "@/app/admin/loading";
 
 export const metadata = {
   title: "Doctors | Aesthera Mère Admin",
@@ -13,7 +14,7 @@ async function DoctorWorkspace() {
 }
 
 export default function AdminDoctorsPage() {
-  return <Suspense fallback={<div className="p-8">Loading doctor profiles…</div>}>
+  return <Suspense fallback={<AdminLoading title="Doctors" />}>
     <DoctorWorkspace />
   </Suspense>;
 }

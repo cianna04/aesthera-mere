@@ -12,6 +12,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import type { BookingTreatmentOption } from "@/lib/public-content";
 import { CLASSPASS_URL } from "@/lib/classpass";
 import { BOOKING_TIME_SLOTS } from "@/lib/booking-request";
+import { isClinicBookingDay } from "@/lib/clinic-booking-hours";
 import { preferredSlotsForDoctor, type BookingDoctor } from "@/lib/booking-availability";
 import { clearPendingBookingReference, pendingBookingReference, sendBookingSubmission } from "@/lib/booking-submission";
 
@@ -120,6 +121,8 @@ export default function BookingModal({
   const submission = useRef<{ payload: string; id: string } | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [requestId, setRequestId] = useState("");
+  const [doctorSlots, setDoctorSlots] = useState<{ key: string; slots: string[]; error: boolean } | null>(null);
+  const [slotsRetry, setSlotsRetry] = useState(0);
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -193,22 +196,44 @@ export default function BookingModal({
     appointmentType === "treatment" && doctorLedTreatments.has(treatment);
   const showDoctorField = appointmentType === "consultation" || isDoctorTreatment;
   const selectedDoctor = doctorOptions.find((item) => (item.shortName || item.name) === doctor);
-  const doctorHasHours = selectedDoctor?.scheduleVerified && selectedDoctor.weeklySchedule.some((day) => day.enabled && day.startTime && day.endTime && day.endTime > day.startTime);
-  const preferredTimes = doctor
+  const doctorSlotsKey = selectedDoctor && date ? `${selectedDoctor.id}:${date}` : "";
+  const preferredTimes = !isClinicBookingDay(date) ? [] : doctor
     ? selectedDoctor ? preferredSlotsForDoctor(date, selectedDoctor) : []
     : BOOKING_TIME_SLOTS;
+  const availableTimes = doctor ? doctorSlots?.key === doctorSlotsKey && !doctorSlots.error ? doctorSlots.slots : [] : preferredTimes;
+  const slotsFailed = Boolean(doctor && doctorSlots?.key === doctorSlotsKey && doctorSlots.error);
+
+  useEffect(() => {
+    if (!doctorSlotsKey || !selectedDoctor || !isClinicBookingDay(date)) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ doctorId: selectedDoctor.id, date });
+    fetch(`/api/booking-requests?${params}`, { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Availability check failed");
+        return response.json() as Promise<{ slots: string[] }>;
+      })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setDoctorSlots({ key: doctorSlotsKey, slots: result.slots, error: false });
+        setTime((current) => current && !result.slots.includes(current) ? "" : current);
+      })
+      .catch(() => { if (!controller.signal.aborted) setDoctorSlots({ key: doctorSlotsKey, slots: [], error: true }); });
+    return () => controller.abort();
+  }, [date, doctorSlotsKey, selectedDoctor, slotsRetry]);
   const service = appointmentType === "consultation"
     ? consultationType === "online"
       ? "Online Consultation"
       : "In-Clinic Consultation"
     : treatment || "Treatment not selected";
-  const bookingReady = Boolean(date && time && preferredTimes.some((slot) => slot === time) && privacy);
-  const bookingStatus = doctor && !doctorHasHours
-    ? "This doctor's working hours are not verified yet. Choose no preference or contact the clinic."
-    : !date
+  const bookingReady = Boolean(date && time && availableTimes.includes(time) && privacy);
+  const bookingStatus = !date
     ? "Choose a preferred date to continue."
+    : slotsFailed
+      ? "Could not check this doctor's available times. Try again."
     : doctor && preferredTimes.length === 0
-      ? "This doctor has no saved working hours for that date. Choose another date or no preference."
+      ? "This doctor is unavailable on that date. Choose another date or no preference."
+    : doctor && availableTimes.length === 0 && doctorSlots?.key === doctorSlotsKey
+      ? "This doctor is fully booked on that date."
     : !time
       ? "Choose a preferred time to continue."
       : !privacy
@@ -382,7 +407,6 @@ export default function BookingModal({
                 text-[#4C5534]">
                 Select Your Schedule
               </h3>
-              {doctor && !doctorHasHours && <p className="mb-3 font-montserrat text-[10px] leading-5 text-[#80755F]">No working hours are saved for this doctor yet. Choose “No preference” or contact the clinic.</p>}
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_104px]">
                 <div className="min-w-0 sm:pr-1">
@@ -406,7 +430,7 @@ export default function BookingModal({
                       const value = makeDate(year, monthIndex, day);
                       const selected = date === value;
                       return (
-                        <button key={value} type="button" disabled={value < today || Boolean(selectedDoctor && preferredSlotsForDoctor(value, selectedDoctor).length === 0)} aria-pressed={selected} aria-label={readableDate(value)} onClick={() => { setDate(value); setTime(""); }} className={`mx-auto flex h-10 w-full max-w-11 min-w-0 items-center justify-center rounded-[8px] font-montserrat text-xs transition ${selected ? "bg-[#4C5534] text-white" : "text-[#4C5534] hover:bg-[#F6F3ED]"} disabled:cursor-not-allowed disabled:opacity-25`}>
+                        <button key={value} type="button" disabled={value < today || !isClinicBookingDay(value) || Boolean(selectedDoctor && preferredSlotsForDoctor(value, selectedDoctor).length === 0)} aria-pressed={selected} aria-label={readableDate(value)} onClick={() => { setDate(value); setTime(""); }} className={`mx-auto flex h-10 w-full max-w-11 min-w-0 items-center justify-center rounded-[8px] font-montserrat text-xs transition ${selected ? "bg-[#4C5534] text-white" : "text-[#4C5534] hover:bg-[#F6F3ED]"} disabled:cursor-not-allowed disabled:opacity-25`}>
                           {day}
                         </button>
                       );
@@ -416,13 +440,14 @@ export default function BookingModal({
 
                 <div className="border-t border-[#E3DDD1] pt-2 sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0">
                   <h4 className="mb-1 text-center font-montserrat text-[10px] font-medium text-[#4C5534]">Preferred Time</h4>
-                  <div className="grid max-h-48 grid-cols-3 gap-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] sm:flex sm:flex-col sm:gap-0.5">
+                  <div aria-busy={Boolean(doctor && date && doctorSlots?.key !== doctorSlotsKey)} className="grid max-h-48 grid-cols-3 gap-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex sm:flex-col sm:gap-0.5">
                     {preferredTimes.map((slot) => (
-                      <button key={slot} type="button" disabled={!date} aria-pressed={time === slot} onClick={() => setTime(slot)} className={`min-h-11 rounded-[6px] px-1 font-montserrat text-xs transition ${time === slot ? "bg-[#4C5534] font-semibold text-white" : "text-[#4C5534] hover:bg-[#F6F3ED]"} disabled:opacity-35`}>
+                      <button key={slot} type="button" disabled={!date || !availableTimes.includes(slot)} aria-pressed={time === slot} aria-label={!availableTimes.includes(slot) && doctorSlots?.key === doctorSlotsKey ? `${slot} unavailable` : slot} onClick={() => setTime(slot)} className={`min-h-11 rounded-[6px] px-1 font-montserrat text-xs transition ${time === slot ? "bg-[#4C5534] font-semibold text-white" : "text-[#4C5534] hover:bg-[#F6F3ED]"} disabled:opacity-35`}>
                         {slot}
                       </button>
                     ))}
-                    {date && doctor && preferredTimes.length === 0 && <p className="col-span-3 font-montserrat text-[10px] leading-4 text-[#80755F]">No preferred times for this doctor on this date.</p>}
+                    {slotsFailed && <button type="button" onClick={() => setSlotsRetry((value) => value + 1)} className="col-span-3 min-h-11 font-montserrat text-xs underline">Try again</button>}
+                    {date && doctor && preferredTimes.length === 0 && <p className="col-span-3 font-montserrat text-[10px] leading-4 text-[#80755F]">This doctor is unavailable on this date.</p>}
                   </div>
                 </div>
               </div>

@@ -1,15 +1,16 @@
-export default function AdminLoading() {
+export default function AdminLoading({ title }: { title?: string } = {}) {
   return (
     <main
       className="px-5 pb-16 pt-7 sm:px-8 lg:px-10 lg:pt-10"
-      aria-label="Loading admin page"
+      aria-label={`Loading ${title ?? "admin page"}`}
       aria-busy="true"
     >
       <div className="mx-auto max-w-[1460px] motion-reduce:animate-none animate-pulse">
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div className="space-y-3">
             <div className="h-3 w-28 rounded bg-[#334b39]/10" />
-            <div className="h-10 w-64 max-w-full rounded bg-[#334b39]/10 sm:w-80" />
+            {title ? <h1 className="font-seasons text-[clamp(2.4rem,4vw,3.7rem)] leading-none text-[#2e4433]">{title}</h1>
+              : <div className="h-10 w-64 max-w-full rounded bg-[#334b39]/10 sm:w-80" />}
           </div>
           <div className="h-11 w-36 rounded-full bg-[#334b39]/10" />
         </div>

@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
-import { appointmentInterval, parseManilaSchedule, parseAppointmentTransition, preferredAppointmentDoctor, requiresAppointmentDoctor, scheduledDateManila, scheduledTimeManila } from "../lib/admin-scheduling.ts";
+import { appointmentInterval, doctorHasAppointmentConflict, parseManilaSchedule, parseAppointmentTransition, preferredAppointmentDoctor, requiresAppointmentDoctor, scheduledDateManila, scheduledTimeManila } from "../lib/admin-scheduling.ts";
 
 const requestId = "11111111-1111-4111-8111-111111111111";
 const appointmentId = "22222222-2222-4222-8222-222222222222";
-const schedule = { requestId, doctorId: "dr-raine", date: "2026-12-10", startTime: "09:00", expectedStatus: "pending", expectedUpdatedAt: null };
+const schedule = { requestId, doctorId: "dr-raine", date: "2026-12-10", startTime: "11:00", expectedStatus: "pending", expectedUpdatedAt: null };
 
 test("confirmation keeps the request link, doctor and real Manila start/end instants", () => {
   assert.deepEqual(parseManilaSchedule(schedule), {
-    requestId, doctorId: "dr-raine", startsAt: "2026-12-10T01:00:00.000Z", endsAt: "2026-12-10T01:30:00.000Z",
+    requestId, doctorId: "dr-raine", startsAt: "2026-12-10T03:00:00.000Z", endsAt: "2026-12-10T03:30:00.000Z",
     expectedStatus: "pending", expectedUpdatedAt: null,
   });
-  assert.equal(scheduledDateManila("2026-12-10T01:00:00Z"), "2026-12-10");
-  assert.equal(scheduledTimeManila("2026-12-10T01:00:00Z"), "09:00");
+  assert.equal(scheduledDateManila("2026-12-10T03:00:00Z"), "2026-12-10");
+  assert.equal(scheduledTimeManila("2026-12-10T03:00:00Z"), "11:00");
 });
 
 test("rescheduling needs the current appointment version", () => {
@@ -25,7 +25,7 @@ test("rescheduling needs the current appointment version", () => {
 
 test("invalid dates, ranges, identifiers and statuses cannot reach the scheduling RPC", () => {
   for (const item of [
-    { date: "2026-02-30" }, { startTime: "25:00" }, { startTime: "23:45" }, { endTime: "18:00" },
+    { date: "2026-02-30" }, { date: "2026-12-09" }, { startTime: "10:30" }, { startTime: "19:31" }, { startTime: "20:00" }, { startTime: "25:00" }, { startTime: "23:45" }, { endTime: "18:00" },
     { requestId: "invalid" }, { doctorId: "Dr Raine" }, { expectedStatus: "completed" },
     { expectedUpdatedAt: "invalid" }, { date: "2026-12-10", endTime: "09:00" },
     { unexpectedField: "x" },
@@ -33,7 +33,8 @@ test("invalid dates, ranges, identifiers and statuses cannot reach the schedulin
 });
 
 test("start changes recalculate the end and a named doctor is preselected by full name or alias", () => {
-  assert.equal(appointmentInterval(schedule.date, "10:45")?.endsAt, "2026-12-10T03:15:00.000Z");
+  assert.equal(appointmentInterval(schedule.date, "11:45")?.endsAt, "2026-12-10T04:15:00.000Z");
+  assert.equal(appointmentInterval(schedule.date, "19:30")?.endsAt, "2026-12-10T12:00:00.000Z");
   const doctors = [{ id: "raine", name: "Dr. Raine Santos", short_name: "Dr. Raine" }];
   assert.equal(preferredAppointmentDoctor(" dr. raine ", doctors), "raine");
   assert.equal(preferredAppointmentDoctor("dr. raine santos", doctors), "raine");
@@ -41,6 +42,15 @@ test("start changes recalculate the end and a named doctor is preselected by ful
   assert.equal(requiresAppointmentDoctor({ appointment_type: "consultation", preferred_doctor: null, treatment: null }, []), true);
   assert.equal(requiresAppointmentDoctor({ appointment_type: "treatment", preferred_doctor: null, treatment: "Facial" }, ["Injectable"]), false);
   assert.equal(requiresAppointmentDoctor({ appointment_type: "treatment", preferred_doctor: null, treatment: "Injectable" }, ["Injectable"]), true);
+});
+
+test("doctor conflict check ignores the current appointment but blocks overlapping confirmed ones", () => {
+  const interval = appointmentInterval("2026-12-10", "11:00")!;
+  const existing = [{ id: appointmentId, doctor_id: "dr-raine", starts_at: "2026-12-10T03:15:00Z", ends_at: "2026-12-10T03:45:00Z", status: "confirmed" as const }];
+  assert.equal(doctorHasAppointmentConflict("dr-raine", interval, existing), true);
+  assert.equal(doctorHasAppointmentConflict("dr-raine", interval, existing, appointmentId), false);
+  assert.equal(doctorHasAppointmentConflict("dr-other", interval, existing), false);
+  assert.equal(doctorHasAppointmentConflict("dr-raine", appointmentInterval("2026-12-10", "11:45")!, existing), false);
 });
 
 test("only confirmed appointments can be completed, cancelled or marked no-show", () => {
