@@ -151,7 +151,6 @@ export default function WebsiteRequestsCalendar() {
             <h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none text-[#2e4433]">Calendar</h1>
             <p className="mt-2 font-montserrat text-[11px] text-[#667068]">Website requests at preferred dates and times. No slot or doctor assignment is confirmed here.</p>
           </div>
-          <button type="button" onClick={() => void load()} disabled={state === "loading"} className="min-h-10 rounded-full border border-[#344b38]/20 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#344b38] disabled:opacity-50">Refresh</button>
         </header>
 
         <section className="mt-8 overflow-visible rounded-[28px] border border-[#334b39]/8 bg-white/80 shadow-[0_18px_50px_-40px_rgba(35,54,40,0.5)]">
@@ -172,7 +171,7 @@ export default function WebsiteRequestsCalendar() {
 
           {state === "loading" && <p role="status" className="border-t border-[#334b39]/8 p-8 font-montserrat text-xs text-[#667068]">Loading website requests…</p>}
           {state === "locked" && <div className="border-t border-[#334b39]/8 p-8"><h2 className="font-seasons text-2xl text-[#334b38]">Secure admin access is needed</h2><p className="mt-2 font-montserrat text-xs leading-6 text-[#667068]">Website requests require an approved Supabase Auth session. Admin sign-in is not connected to Supabase yet.</p></div>}
-          {state === "error" && <p role="alert" className="border-t border-[#334b39]/8 p-8 font-montserrat text-xs text-[#8d4a40]">{error}</p>}
+          {state === "error" && <p role="alert" className="border-t border-[#334b39]/8 p-8 font-montserrat text-xs text-[#8d4a40]">{error} <button type="button" onClick={() => void load()} className="ml-1 min-h-11 rounded px-2 font-semibold underline">Try again</button></p>}
           {state === "ready" && <>
             {truncated && <p role="alert" className="mx-5 mb-4 rounded-xl bg-[#f3eadb] p-4 font-montserrat text-[10px] text-[#765c37]">More than 1,000 requests match this period. Use a shorter calendar view to see the remaining requests.</p>}
             {omitted > 0 && <p role="alert" className="mx-5 mb-4 rounded-xl bg-[#f3eadb] p-4 font-montserrat text-[10px] text-[#765c37]">Some requests have invalid dates and cannot be placed on the calendar.</p>}

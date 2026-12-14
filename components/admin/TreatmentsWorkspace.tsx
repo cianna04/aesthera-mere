@@ -1,5 +1,7 @@
 "use client";
 
+import AdminCloseButton from "@/components/admin/AdminCloseButton";
+
 import Image from "next/image";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -213,7 +215,7 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
         {formOpen && createPortal(
           <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeForm(); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="treatment-form-title" className="scrollbar-hidden max-h-[calc(100dvh-3rem)] w-full max-w-[860px] overflow-y-auto rounded-[24px] border border-[#80755F]/20 bg-[#F8F4EB] p-5 shadow-2xl sm:p-7">
-            <div className="flex items-start justify-between gap-3"><div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755f]">{editingId ? "Edit treatment" : "New treatment"}</p><h2 id="treatment-form-title" className="font-seasons mt-2 text-2xl text-[#4c5534]">{editingId ? "Update treatment details" : "Add a treatment"}</h2></div><button type="button" onClick={closeForm} className="font-montserrat text-[9px] font-bold uppercase text-[#718071]">Close</button></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755f]">{editingId ? "Edit treatment" : "New treatment"}</p><h2 id="treatment-form-title" className="font-seasons mt-2 text-2xl text-[#4c5534]">{editingId ? "Update treatment details" : "Add a treatment"}</h2></div><AdminCloseButton onClick={closeForm} /></div>
             <form onSubmit={save} className="mt-5 grid gap-4 md:grid-cols-2">
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Treatment name *</span><input required value={form.name} onChange={(event) => update("name", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs outline-none" /></label>
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Slug *</span><input required value={form.slug} onChange={(event) => update("slug", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs outline-none" placeholder="e.g. aqua-reset-facial" /></label>

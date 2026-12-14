@@ -29,28 +29,51 @@ export const APPOINTMENT_COLUMNS = "id,booking_request_id,doctor_id,starts_at,en
 
 const dateTime = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const APPOINTMENT_DURATION_MINUTES = 30;
+
+export function appointmentInterval(date: string, startTime: string) {
+  const local = `${date}T${startTime}`;
+  if (!dateTime.test(local)) return null;
+  const dateCheck = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(dateCheck.getTime()) || dateCheck.toISOString().slice(0, 10) !== date) return null;
+  const start = new Date(`${local}:00+08:00`);
+  const end = new Date(start.getTime() + APPOINTMENT_DURATION_MINUTES * 60_000);
+  if (scheduledDateManila(end.toISOString()) !== date) return null;
+  return { startsAt: start.toISOString(), endsAt: end.toISOString() };
+}
+
+export function requiresAppointmentDoctor(
+  request: { appointment_type: string; preferred_doctor: string | null; treatment: string | null },
+  doctorLedTreatments: readonly string[],
+) {
+  return request.appointment_type === "consultation" || Boolean(request.preferred_doctor) ||
+    Boolean(request.treatment && doctorLedTreatments.includes(request.treatment));
+}
+
+export function preferredAppointmentDoctor(
+  preference: string | null, doctors: readonly { id: string; name: string; short_name?: string }[],
+) {
+  const name = preference?.trim().toLowerCase();
+  if (!name) return "";
+  const matches = doctors.filter((doctor) =>
+    [doctor.name, doctor.short_name].some((label) => label?.trim().toLowerCase() === name));
+  return matches.length === 1 ? matches[0].id : "";
+}
 
 export function parseManilaSchedule(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const entry = value as Record<string, unknown>;
-  if (Object.keys(entry).sort().join(",") !== "date,doctorId,endTime,expectedStatus,expectedUpdatedAt,requestId,startTime") return null;
+  if (Object.keys(entry).sort().join(",") !== "date,doctorId,expectedStatus,expectedUpdatedAt,requestId,startTime") return null;
   if (typeof entry.requestId !== "string" || !uuid.test(entry.requestId) ||
-    typeof entry.date !== "string" || typeof entry.startTime !== "string" || typeof entry.endTime !== "string" ||
+    typeof entry.date !== "string" || typeof entry.startTime !== "string" ||
     typeof entry.doctorId !== "string" && entry.doctorId !== null ||
     (entry.doctorId !== null && !/^[a-z0-9-]{1,100}$/.test(entry.doctorId as string)) ||
     typeof entry.expectedStatus !== "string" || !["pending", "confirmed"].includes(entry.expectedStatus) ||
     (entry.expectedUpdatedAt !== null && (typeof entry.expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(entry.expectedUpdatedAt))))) return null;
-  const startLocal = `${entry.date}T${entry.startTime}`;
-  const endLocal = `${entry.date}T${entry.endTime}`;
-  if (!dateTime.test(startLocal) || !dateTime.test(endLocal)) return null;
-  const day = new Date(`${entry.date}T00:00:00+08:00`);
-  const start = new Date(`${startLocal}:00+08:00`);
-  const end = new Date(`${endLocal}:00+08:00`);
-  if (Number.isNaN(day.getTime()) || new Date(day.getTime() + 8 * 3600000).toISOString().slice(0, 10) !== entry.date ||
-    !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) ||
-    end.getTime() <= start.getTime() || end.getTime() - start.getTime() > 8 * 3600000) return null;
+  const interval = appointmentInterval(entry.date, entry.startTime);
+  if (!interval || (entry.expectedStatus === "confirmed") !== Boolean(entry.expectedUpdatedAt)) return null;
   return { requestId: entry.requestId, doctorId: entry.doctorId as string | null,
-    startsAt: start.toISOString(), endsAt: end.toISOString(), expectedStatus: entry.expectedStatus as "pending" | "confirmed",
+    ...interval, expectedStatus: entry.expectedStatus as "pending" | "confirmed",
     expectedUpdatedAt: entry.expectedUpdatedAt as string | null };
 }
 
@@ -65,7 +88,9 @@ export function parseAppointmentTransition(value: unknown) {
 }
 
 export function scheduledDateManila(value: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(value));
+  const part = (name: string) => parts.find((entry) => entry.type === name)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 export function scheduledTimeManila(value: string) {

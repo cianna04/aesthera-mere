@@ -4,9 +4,8 @@ import Image from "next/image";
 import { ChevronRightIcon } from "@/components/Icons";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode, type SVGProps } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SVGProps } from "react";
 import ConnectedAdminHeaderTools from "@/components/admin/ConnectedAdminHeaderTools";
-import "@/components/admin/admin-liquid-glass.css";
 import { isAdminNavigationActive, moduleHref, ROLE_MODULES, ROLE_ROOTS, type AdminModule, type AdminRole } from "@/lib/admin-role-access";
 
 type IconProps = SVGProps<SVGSVGElement>;
@@ -69,15 +68,6 @@ const navigationSections = [
 ];
 
 type WorkspaceRole = AdminRole;
-type AdminTheme = "classic" | "glass";
-
-function ThemeToggle({ theme, onChange, surface }: { theme: AdminTheme; onChange: (theme: AdminTheme) => void; surface: "header" | "sidebar" }) {
-  return <div role="group" aria-label="Dashboard appearance" data-theme-toggle-surface={surface} className="admin-theme-toggle inline-flex items-center gap-0.5 rounded-full p-1 font-montserrat text-[10px] font-semibold">
-    <button type="button" aria-pressed={theme === "classic"} onClick={() => onChange("classic")} className="rounded-full px-3 py-2 transition-colors">Classic</button>
-    <button type="button" aria-pressed={theme === "glass"} onClick={() => onChange("glass")} className="rounded-full px-3 py-2 transition-colors">Liquid Glass</button>
-  </div>;
-}
-
 function visibleNavigation(role: WorkspaceRole) {
   return navigationSections.map((section) => ({
     ...section,
@@ -91,7 +81,7 @@ function visibleNavigation(role: WorkspaceRole) {
   })).filter((section) => section.items.length > 0);
 }
 
-function SidebarContent({ onNavigate, onSignOut, role, photoUrl, profileName, profileInitials, theme, onThemeChange }: { onNavigate?: () => void; onSignOut: () => void; role: WorkspaceRole; photoUrl: string | null; profileName: string | null; profileInitials: string; theme: AdminTheme; onThemeChange: (theme: AdminTheme) => void }) {
+function SidebarContent({ onNavigate, onSignOut, role, photoUrl, profileName, profileInitials }: { onNavigate?: () => void; onSignOut: () => void; role: WorkspaceRole; photoUrl: string | null; profileName: string | null; profileInitials: string }) {
   const pathname = usePathname();
 
   return (
@@ -137,7 +127,6 @@ function SidebarContent({ onNavigate, onSignOut, role, photoUrl, profileName, pr
       </nav>
 
       <div className="shrink-0 p-4 pt-0">
-        {onNavigate && <div className="mb-3 xl:hidden"><ThemeToggle theme={theme} onChange={onThemeChange} surface="sidebar" /></div>}
         <div className="rounded-2xl border border-white/10 bg-white/[0.055] p-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#d8c7a7] font-seasons text-base font-semibold text-[#29382b]">{photoUrl ? <Image src={photoUrl} alt="" width={36} height={36} unoptimized className="h-full w-full object-cover" /> : profileInitials}</span>
@@ -163,27 +152,14 @@ export default function AdminShell({ children, role = "admin" }: { children: Rea
 
 function AdminWorkspaceShell({ children, role }: { children: ReactNode; role: WorkspaceRole }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const mobileMenu = useRef<HTMLDivElement>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [profileName, setProfileName] = useState<string | null>(null);
-  const [theme, setTheme] = useState<AdminTheme>("classic");
   const router = useRouter();
   const pathname = usePathname();
   const profileInitials = profileName
     ? profileName.split(" ").slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") : "AM";
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try { if (window.localStorage.getItem("am-admin-theme") === "glass") setTheme("glass"); }
-      catch { /* Classic remains available if browser storage is blocked. */ }
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  function changeTheme(nextTheme: AdminTheme) {
-    setTheme(nextTheme);
-    try { window.localStorage.setItem("am-admin-theme", nextTheme); }
-    catch { /* Keep the selected theme for this page. */ }
-  }
 
   useEffect(() => {
     if (pathname === `/${role}/login` || pathname.startsWith("/superadmin/reset")) return;
@@ -214,42 +190,59 @@ function AdminWorkspaceShell({ children, role }: { children: ReactNode; role: Wo
     if (!menuOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+    const opener = menuTrigger.current;
+    const focusables = () => Array.from(mobileMenu.current?.querySelectorAll<HTMLElement>(
+      'a[href],button:not([disabled]):not([tabindex="-1"])',
+    ) ?? []);
+    const frame = requestAnimationFrame(() => focusables()[0]?.focus());
+    const handleKeys = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setMenuOpen(false); return; }
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      const first = items[0];
+      const last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     };
-    window.addEventListener("keydown", closeOnEscape);
+    const desktop = window.matchMedia("(min-width: 1280px)");
+    const closeOnDesktop = (event: MediaQueryListEvent) => { if (event.matches) setMenuOpen(false); };
+    desktop.addEventListener("change", closeOnDesktop);
+    window.addEventListener("keydown", handleKeys);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
+      cancelAnimationFrame(frame);
+      desktop.removeEventListener("change", closeOnDesktop);
+      window.removeEventListener("keydown", handleKeys);
+      opener?.focus();
     };
   }, [menuOpen]);
 
   if (pathname === `/${role}/login` || (role === "superadmin" && pathname.startsWith("/superadmin/reset"))) return <>{children}</>;
 
   return (
-    <div className="admin-shell min-h-dvh bg-[#f4f1ea] text-[#28332b]" data-admin-theme={theme} suppressHydrationWarning>
-      <script dangerouslySetInnerHTML={{ __html: 'try{if(localStorage.getItem("am-admin-theme")==="glass")document.currentScript.parentElement.dataset.adminTheme="glass"}catch{}' }} />
+    <div className="admin-shell min-h-dvh bg-[#f4f1ea] text-[#28332b]">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] xl:block">
-        <SidebarContent role={role} photoUrl={photoUrl} profileName={profileName} profileInitials={profileInitials} theme={theme} onThemeChange={changeTheme} onSignOut={() => void signOut()} />
+        <SidebarContent role={role} photoUrl={photoUrl} profileName={profileName} profileInitials={profileInitials} onSignOut={() => void signOut()} />
       </aside>
 
       {menuOpen && (
-        <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation">
-          <button type="button" className="absolute inset-0 bg-[#172119]/55 backdrop-blur-sm" aria-label="Close admin navigation" onClick={() => setMenuOpen(false)} />
+        <div ref={mobileMenu} id="admin-mobile-navigation" className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation">
+          <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 bg-[#172119]/55 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-[min(86vw,320px)] shadow-2xl">
-            <SidebarContent role={role} photoUrl={photoUrl} profileName={profileName} profileInitials={profileInitials} theme={theme} onThemeChange={changeTheme} onNavigate={() => setMenuOpen(false)} onSignOut={() => void signOut()} />
+            <SidebarContent role={role} photoUrl={photoUrl} profileName={profileName} profileInitials={profileInitials} onNavigate={() => setMenuOpen(false)} onSignOut={() => void signOut()} />
           </aside>
         </div>
       )}
 
-      <div className="xl:pl-[252px]">
+      <div inert={menuOpen} className="xl:pl-[252px]">
         <header className="admin-topbar sticky top-0 z-30 flex h-[72px] items-center border-b border-[#2f4434]/10 bg-[#f4f1ea]/90 px-5 backdrop-blur-xl sm:px-8 lg:px-10 xl:h-[86px]">
-          <button type="button" onClick={() => setMenuOpen(true)} className="mr-4 flex h-10 w-10 items-center justify-center rounded-full border border-[#2f4434]/15 bg-white text-[#344b38] xl:hidden" aria-label="Open admin navigation">
+          <button ref={menuTrigger} type="button" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}
+            aria-controls={menuOpen ? "admin-mobile-navigation" : undefined}
+            className="mr-4 flex size-11 items-center justify-center rounded-full border border-[#2f4434]/15 bg-white text-[#344b38] focus-visible:ring-2 focus-visible:ring-[#526b56] xl:hidden" aria-label="Open admin navigation">
             <Icon className="h-5 w-5"><path d="M4 7h16M4 12h16M4 17h16" /></Icon>
           </button>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <div className="hidden sm:block"><ThemeToggle theme={theme} onChange={changeTheme} surface="header" /></div>
             {role !== "marketing" && <ConnectedAdminHeaderTools appointmentsHref={moduleHref(role, "appointments")} />}
             <span className="hidden min-w-0 max-w-36 flex-col items-start gap-1 sm:flex">
               <span className="max-w-full truncate font-montserrat text-[11px] font-semibold leading-none text-[#344b38]">{profileName || (role === "superadmin" ? "Set your name" : role === "marketing" ? "Marketing" : "Clinic administrator")}</span>

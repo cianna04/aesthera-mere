@@ -13,6 +13,7 @@ import type { BookingTreatmentOption } from "@/lib/public-content";
 import { CLASSPASS_URL } from "@/lib/classpass";
 import { BOOKING_TIME_SLOTS } from "@/lib/booking-request";
 import { preferredSlotsForDoctor, type BookingDoctor } from "@/lib/booking-availability";
+import { clearPendingBookingReference, pendingBookingReference, sendBookingSubmission } from "@/lib/booking-submission";
 
 type BookingModalProps = {
   onClose: () => void;
@@ -27,7 +28,7 @@ type ConsultationType = "in-clinic" | "online";
 
 const fieldClass =
   "w-full min-h-11 rounded-[10px] border border-[#DDD6C8] " +
-  "bg-[#FFFEFB] px-3 py-2 font-montserrat text-[13px] lg:min-h-10 " +
+  "min-w-0 bg-[#FFFEFB] px-3 py-2 font-montserrat text-base md:text-sm " +
   "text-[#4C5534] outline-none transition-colors " +
   "placeholder:text-[#898779] " +
   "focus:border-[#4C5534] focus:ring-2 focus:ring-[#4C5534]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C5534]";
@@ -85,6 +86,7 @@ export default function BookingModal({
   const doctorLedTreatments = new Set(treatmentOptions.filter((item) => item.doctorLed).map((item) => item.name));
   const modalRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
 
   const [today] = useState(getToday);
   const [month, setMonth] = useState<{
@@ -115,6 +117,7 @@ export default function BookingModal({
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const submission = useRef<{ payload: string; id: string } | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [requestId, setRequestId] = useState("");
 
@@ -127,7 +130,7 @@ export default function BookingModal({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        onClose();
+        if (!submittingRef.current) onClose();
         return;
       }
 
@@ -165,9 +168,9 @@ export default function BookingModal({
   }, [onClose]);
 
   useEffect(() => {
-    if (preview || submitted) {
-      modalRef.current?.querySelector<HTMLElement>("#booking-title")?.focus();
-    }
+    overlayRef.current?.scrollTo({ top: 0 });
+    if (preview || submitted) modalRef.current?.querySelector<HTMLElement>("#booking-title")?.focus({ preventScroll: true });
+    else closeRef.current?.focus({ preventScroll: true });
   }, [preview, submitted]);
 
   const year = month?.year ?? 2026;
@@ -225,6 +228,7 @@ export default function BookingModal({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!bookingReady) return;
+    setSubmitError("");
     setPreview(true);
   }
 
@@ -234,15 +238,12 @@ export default function BookingModal({
     setSubmitting(true);
     setSubmitError("");
     try {
-      const response = await fetch("/api/booking-requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, phone, email, date, time,
-          appointmentType, consultationType, treatment, doctor, notes, privacyAccepted: privacy }),
-      });
-      const result: { id?: string; error?: string } = await response.json();
-      if (!response.ok || !result.id) throw new Error(result.error || "Could not send your request.");
-      setRequestId(result.id);
+      const payload = JSON.stringify({ firstName, lastName, phone, email, date, time,
+        appointmentType, consultationType, treatment, doctor, notes, privacyAccepted: privacy });
+      if (submission.current?.payload !== payload) submission.current = { payload, id: await pendingBookingReference(payload) };
+      const id = await sendBookingSubmission(payload, submission.current.id);
+      clearPendingBookingReference(id);
+      setRequestId(id);
       setSubmitted(true);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Could not send your request. Please try again.");
@@ -254,9 +255,10 @@ export default function BookingModal({
 
   return (
     <div
-      className="booking-overlay fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/55 p-0 backdrop-blur-sm md:p-3 lg:items-center lg:p-0 xl:p-2"
+      ref={overlayRef}
+      className="booking-overlay fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/55 backdrop-blur-sm md:p-3"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !submittingRef.current) onClose();
       }}
     >
       <div
@@ -264,12 +266,13 @@ export default function BookingModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-title"
-        className={`booking-panel relative flex min-h-[100dvh] w-full flex-col bg-[#F6F3ED] shadow-[0_25px_80px_rgba(0,0,0,0.18)] md:min-h-0 md:rounded-[22px] ${preview || submitted ? "md:h-[540px] md:max-w-[820px]" : "md:max-w-[960px]"}`}
+        className={`booking-panel relative flex min-h-[100dvh] w-full min-w-0 flex-col bg-[#F6F3ED] pb-[env(safe-area-inset-bottom)] shadow-[0_25px_80px_rgba(0,0,0,0.18)] md:my-auto md:min-h-0 md:rounded-[22px] md:pb-0 ${preview || submitted ? "md:min-h-[min(540px,calc(100dvh-1.5rem))] md:max-w-[820px]" : "md:max-w-[960px]"}`}
       >
         <button
           ref={closeRef}
           type="button"
           onClick={onClose}
+          disabled={submitting}
           aria-label="Close appointment form"
           className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full text-lg text-[#4C5534] transition hover:bg-[#4C5534]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C5534]"
         >
@@ -307,7 +310,7 @@ export default function BookingModal({
             <p className="mt-3 font-montserrat text-[10px] font-medium uppercase tracking-[0.28em] text-[#80755F]">AESTHERA MÈRE</p>
             <h2 id="booking-title" tabIndex={-1} className="mx-auto mt-1 font-seasons text-[33px] leading-[1.08] text-[#4C5534] outline-none">Your appointment request was sent.</h2>
             <p className="mx-auto mt-2 max-w-[560px] font-montserrat text-[12px] leading-5 text-[#777568]">The clinic team will still confirm your preferred doctor, date, and time.</p>
-            <p className="mt-1 font-montserrat text-[11px] text-[#777568]">Request reference: {requestId}</p>
+            <p className="mt-1 break-all font-montserrat text-xs text-[#777568]">Request reference: {requestId}</p>
 
             <div className="mt-4 rounded-[12px] border border-[#DAD2C2] bg-white p-4 text-left">
               <div className="flex items-center justify-between gap-3 border-b border-[#E3DDD1] pb-3">
@@ -339,7 +342,7 @@ export default function BookingModal({
                 <div className="sm:border-r sm:border-[#E3DDD1] sm:pr-4">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[10px] uppercase tracking-[0.12em] text-[#80755F]">Selected Schedule</p>
-                    <button type="button" onClick={() => setPreview(false)} className="text-[11px] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C5534]">Edit</button>
+                  <button type="button" disabled={submitting} onClick={() => setPreview(false)} className="min-h-11 px-2 text-xs underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C5534]">Edit</button>
                   </div>
                   <p className="mt-3 font-seasons text-[25px] leading-tight">{readableDate(date)}</p>
                   <p className="mt-2 text-[12px]">{time} · {service}</p>
@@ -348,7 +351,7 @@ export default function BookingModal({
                 </div>
                 <div>
                   <p className="text-[10px] uppercase tracking-[0.12em] text-[#80755F]">Personal Information</p>
-                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-[12px]">
+                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 break-words text-[12px]">
                     <div><dt className="text-[10px] uppercase text-[#80755F]">First Name</dt><dd className="mt-1">{firstName}</dd></div>
                     <div><dt className="text-[10px] uppercase text-[#80755F]">Last Name</dt><dd className="mt-1">{lastName}</dd></div>
                     <div><dt className="text-[10px] uppercase text-[#80755F]">Contact Number</dt><dd className="mt-1">{phone}</dd></div>
@@ -363,7 +366,7 @@ export default function BookingModal({
             </div>
             {submitError && <p role="alert" className="booking-feedback mt-3 rounded-lg border border-[#9a4d42]/20 bg-[#9a4d42]/5 px-3 py-2 font-montserrat text-[12px] text-[#8a4036]">{submitError}</p>}
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-              <button type="button" onClick={() => setPreview(false)} className="min-h-11 rounded-full border border-[#C9C6B8] px-6 font-montserrat text-[12px] text-[#4C5534] hover:bg-white sm:flex-1">Back to Booking</button>
+              <button type="button" disabled={submitting} onClick={() => setPreview(false)} className="min-h-11 rounded-full border border-[#C9C6B8] px-6 font-montserrat text-[12px] text-[#4C5534] hover:bg-white disabled:opacity-50 sm:flex-1">Back to Booking</button>
               <button type="button" disabled={submitting} onClick={() => void confirmRequest()} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[12px] font-medium text-white hover:bg-[#39432D] disabled:cursor-wait disabled:opacity-50 sm:flex-[1.4]">{submitting ? "Sending request…" : "Send Appointment Request"}</button>
             </div>
           </section>
@@ -384,13 +387,13 @@ export default function BookingModal({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_104px]">
                 <div className="min-w-0 sm:pr-1">
                   <div className="mb-2 flex items-center justify-between gap-1">
-                    <button type="button" disabled={!canGoBack} onClick={() => changeMonth(-1)} aria-label="Previous month" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E3DDD1] text-[#4C5534] transition hover:bg-[#F6F3ED] disabled:opacity-30">
+                    <button type="button" disabled={!canGoBack} onClick={() => changeMonth(-1)} aria-label="Previous month" className="flex size-11 shrink-0 items-center justify-center rounded-full border border-[#E3DDD1] text-[#4C5534] transition hover:bg-[#F6F3ED] disabled:opacity-30">
                       <ChevronLeftIcon className="h-4 w-4" />
                     </button>
                     <span className="text-center font-montserrat text-[11px] font-medium text-[#4C5534]">
                       {month ? new Date(year, monthIndex, 1).toLocaleDateString("en-PH", { month: "long", year: "numeric" }) : "Loading"}
                     </span>
-                    <button type="button" aria-label="Next month" onClick={() => changeMonth(1)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E3DDD1] text-[#4C5534] transition hover:bg-[#F6F3ED]">
+                    <button type="button" aria-label="Next month" onClick={() => changeMonth(1)} className="flex size-11 shrink-0 items-center justify-center rounded-full border border-[#E3DDD1] text-[#4C5534] transition hover:bg-[#F6F3ED]">
                       <ChevronRightIcon className="h-4 w-4" />
                     </button>
                   </div>
@@ -403,7 +406,7 @@ export default function BookingModal({
                       const value = makeDate(year, monthIndex, day);
                       const selected = date === value;
                       return (
-                        <button key={value} type="button" disabled={value < today || Boolean(selectedDoctor && preferredSlotsForDoctor(value, selectedDoctor).length === 0)} aria-pressed={selected} aria-label={readableDate(value)} onClick={() => { setDate(value); setTime(""); }} className={`mx-auto flex h-8 w-8 items-center justify-center rounded-[8px] font-montserrat text-[11px] transition ${selected ? "bg-[#4C5534] text-white" : "text-[#4C5534] hover:bg-[#F6F3ED]"} disabled:cursor-not-allowed disabled:opacity-25`}>
+                        <button key={value} type="button" disabled={value < today || Boolean(selectedDoctor && preferredSlotsForDoctor(value, selectedDoctor).length === 0)} aria-pressed={selected} aria-label={readableDate(value)} onClick={() => { setDate(value); setTime(""); }} className={`mx-auto flex h-10 w-full max-w-11 min-w-0 items-center justify-center rounded-[8px] font-montserrat text-xs transition ${selected ? "bg-[#4C5534] text-white" : "text-[#4C5534] hover:bg-[#F6F3ED]"} disabled:cursor-not-allowed disabled:opacity-25`}>
                           {day}
                         </button>
                       );
@@ -415,7 +418,7 @@ export default function BookingModal({
                   <h4 className="mb-1 text-center font-montserrat text-[10px] font-medium text-[#4C5534]">Preferred Time</h4>
                   <div className="grid max-h-48 grid-cols-3 gap-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] sm:flex sm:flex-col sm:gap-0.5">
                     {preferredTimes.map((slot) => (
-                      <button key={slot} type="button" disabled={!date} aria-pressed={time === slot} onClick={() => setTime(slot)} className={`min-h-9 rounded-[6px] px-1 font-montserrat text-[10px] transition sm:min-h-6 ${time === slot ? "bg-[#4C5534] font-semibold text-white" : "text-[#4C5534] hover:bg-[#F6F3ED]"} disabled:opacity-35`}>
+                      <button key={slot} type="button" disabled={!date} aria-pressed={time === slot} onClick={() => setTime(slot)} className={`min-h-11 rounded-[6px] px-1 font-montserrat text-xs transition ${time === slot ? "bg-[#4C5534] font-semibold text-white" : "text-[#4C5534] hover:bg-[#F6F3ED]"} disabled:opacity-35`}>
                         {slot}
                       </button>
                     ))}

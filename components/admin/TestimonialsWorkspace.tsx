@@ -1,5 +1,7 @@
 "use client";
 
+import AdminCloseButton from "@/components/admin/AdminCloseButton";
+
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { TestimonialRecord, TestimonialStatus } from "@/types/testimonial";
@@ -112,7 +114,7 @@ export default function TestimonialsWorkspace({ initialTestimonials }: { initial
     </div>
 
     {formOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }}><section role="dialog" aria-modal="true" aria-labelledby="testimonial-form-title" className="scrollbar-hidden max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-[24px] bg-[#FFFEFA] p-5 shadow-2xl sm:p-7">
-      <div className="flex justify-between gap-4 border-b border-[#4C5534]/12 pb-4"><h2 id="testimonial-form-title" className="font-seasons text-2xl">{editingId ? "Edit testimonial" : "Add testimonial"}</h2><button type="button" disabled={saving} onClick={closeForm} className={secondaryButton}>Close</button></div>
+      <div className="flex justify-between gap-4 border-b border-[#4C5534]/12 pb-4"><h2 id="testimonial-form-title" className="font-seasons text-2xl">{editingId ? "Edit testimonial" : "Add testimonial"}</h2><AdminCloseButton disabled={saving} onClick={closeForm} /></div>
       {notice && <p role="alert" className="mt-4 rounded-xl bg-[#f7e9e5] px-4 py-3 font-montserrat text-xs text-[#8d4a40]">{notice}</p>}
       <form onSubmit={save} className="mt-6 grid gap-4 md:grid-cols-2">
         <label><span className={labelClass}>Display name *</span><input required maxLength={180} value={form.name} onChange={(event) => update("name", event.target.value)} className={inputClass} /></label>

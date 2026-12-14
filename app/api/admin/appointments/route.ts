@@ -1,8 +1,9 @@
 import { authorizeBookingAdmin } from "@/lib/admin-booking-auth";
 import { recordServerAudit } from "@/lib/server-audit";
 import { parseCalendarRange } from "@/lib/admin-calendar-requests";
-import { APPOINTMENT_COLUMNS, parseAppointmentTransition, parseManilaSchedule } from "@/lib/admin-scheduling";
+import { APPOINTMENT_COLUMNS, parseAppointmentTransition, parseManilaSchedule, requiresAppointmentDoctor } from "@/lib/admin-scheduling";
 import { doctorScheduleError, type SchedulingDoctor } from "@/lib/admin-doctor-availability";
+import { getPublicBookingTreatments } from "@/lib/public-content";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const fail = (message: string, status: number) => Response.json({ error: message }, { status, headers });
@@ -10,6 +11,7 @@ const allowedConflictMessages = new Set([
   "Booking request changed", "Appointment changed", "Doctor is unavailable", "Doctor is on recorded leave",
   "Doctor is not scheduled that day", "Outside verified doctor hours",
 ]);
+const doctorLedNames = async () => (await getPublicBookingTreatments()).filter((item) => item.doctorLed).map((item) => item.name);
 
 function databaseError(error: { code?: string; message?: string }) {
   if (error.code === "23P01") return fail("That doctor already has an appointment at this time.", 409);
@@ -25,11 +27,23 @@ function sameOrigin(request: Request) {
   return !origin || origin === new URL(request.url).origin;
 }
 
+async function appointmentResponse(
+  db: NonNullable<Awaited<ReturnType<typeof authorizeBookingAdmin>>>,
+  saved: { id: string },
+) {
+  const appointment = await Promise.resolve(db.from("appointments")
+    .select(APPOINTMENT_COLUMNS).eq("id", saved.id).single())
+    .then((result) => result.data).catch(() => null);
+  return Response.json({ appointment: appointment ?? saved }, { headers });
+}
+
 async function readBody(request: Request) {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return null;
   if (Number(request.headers.get("content-length") || 0) > 2000) return null;
-  const raw = await request.text();
-  return raw.length <= 2000 ? JSON.parse(raw) as unknown : null;
+  try {
+    const raw = await request.text();
+    return raw.length <= 2000 ? JSON.parse(raw) as unknown : null;
+  } catch { return null; }
 }
 
 export async function GET(request: Request) {
@@ -51,10 +65,11 @@ export async function GET(request: Request) {
       ? "The appointments table is not installed in this database yet."
       : "Unable to load appointments.", 503);
     const { data: doctors, error: doctorError } = await db.from("doctor_profiles")
-      .select("id,name").eq("is_published", true).order("sort_order");
+      .select("id,name,short_name,schedule_verified").eq("is_published", true).order("sort_order");
     if (doctorError) return fail("Unable to load appointments.", 503);
     await recordServerAudit(request, db, "appointment.list_viewed", "appointment", "collection");
-    return Response.json({ appointments: (data ?? []).slice(0, 1000), doctors: doctors ?? [], truncated: (data?.length ?? 0) > 1000 }, { headers });
+    return Response.json({ appointments: (data ?? []).slice(0, 1000), doctors: doctors ?? [],
+      doctorLedTreatments: hasRange ? [] : await doctorLedNames(), truncated: (data?.length ?? 0) > 1000 }, { headers });
   } catch { return fail("Unable to load appointments.", 503); }
 }
 
@@ -64,14 +79,23 @@ export async function POST(request: Request) {
     const db = await authorizeBookingAdmin(request);
     if (!db) return fail("Unauthorized.", 401);
     const parsed = parseManilaSchedule(await readBody(request));
-    if (!parsed) return fail("Invalid appointment details.", 400);
+    if (!parsed) return fail("Choose a valid date and start time that leave room for the appointment on the same day.", 400);
     if (Date.parse(parsed.startsAt) <= Date.now()) return fail("Choose a future appointment time.", 400);
+    if (!parsed.doctorId) {
+      const { data: booking, error: bookingError } = await db.from("booking_requests")
+        .select("appointment_type,preferred_doctor,treatment").eq("id", parsed.requestId).maybeSingle();
+      if (bookingError) return fail("Unable to check the booking request.", 503);
+      if (!booking) return fail("Booking request not found.", 404);
+      if (requiresAppointmentDoctor(booking, booking.appointment_type === "treatment" && booking.treatment && !booking.preferred_doctor
+        ? await doctorLedNames() : [])) return fail("Select a doctor for this appointment.", 400);
+    }
     if (parsed.doctorId) {
       const { data: doctor, error: doctorError } = await db.from("doctor_profiles")
         .select("leave_start_date,leave_end_date,schedule_verified,weekly_schedule")
         .eq("id", parsed.doctorId).eq("is_published", true).maybeSingle();
       if (doctorError) return fail("Unable to check doctor availability.", 503);
       if (!doctor) return fail("Doctor is unavailable", 409);
+      if (!doctor.schedule_verified) return fail("Verify this doctor’s working hours or choose another doctor.", 409);
       const unavailable = doctorScheduleError(doctor as SchedulingDoctor, parsed.startsAt, parsed.endsAt);
       if (unavailable) return fail(unavailable, 409);
     }
@@ -83,12 +107,9 @@ export async function POST(request: Request) {
     if (error) return databaseError(error);
     const saved = Array.isArray(data) ? data[0] : data;
     if (!saved?.id) return fail("Appointment saved; refresh to view its latest details.", 503);
-    const { data: appointment, error: readError } = await db.from("appointments")
-      .select(APPOINTMENT_COLUMNS).eq("id", saved.id).single();
-    if (readError || !appointment) return fail("Appointment saved; refresh to view its latest details.", 503);
-    await recordServerAudit(request, db, "appointment.scheduled", "appointment", saved.id);
-    return Response.json({ appointment }, { headers });
-  } catch { return fail("Invalid appointment details.", 400); }
+    await recordServerAudit(request, db, "appointment.scheduled", "appointment", saved.id).catch(() => false);
+    return appointmentResponse(db, saved);
+  } catch { return fail("Scheduling is temporarily unavailable. Please try again.", 503); }
 }
 
 export async function PATCH(request: Request) {
@@ -104,10 +125,7 @@ export async function PATCH(request: Request) {
     if (error) return databaseError(error);
     const saved = Array.isArray(data) ? data[0] : data;
     if (!saved?.id) return fail("Appointment saved; refresh to view its latest details.", 503);
-    const { data: appointment, error: readError } = await db.from("appointments")
-      .select(APPOINTMENT_COLUMNS).eq("id", saved.id).single();
-    if (readError || !appointment) return fail("Appointment saved; refresh to view its latest details.", 503);
-    await recordServerAudit(request, db, `appointment.${parsed.status}`, "appointment", saved.id);
-    return Response.json({ appointment }, { headers });
-  } catch { return fail("Invalid appointment status change.", 400); }
+    await recordServerAudit(request, db, `appointment.${parsed.status}`, "appointment", saved.id).catch(() => false);
+    return appointmentResponse(db, saved);
+  } catch { return fail("Scheduling is temporarily unavailable. Please try again.", 503); }
 }

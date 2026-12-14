@@ -1,5 +1,7 @@
 "use client";
 
+import AdminCloseButton from "@/components/admin/AdminCloseButton";
+
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FAQ_CATEGORIES } from "@/app/faq/faqData";
@@ -148,7 +150,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
           <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">{editingId ? "Edit content" : "New content"}</p>
           <h2 className="mt-2 font-seasons text-2xl text-[#4C5534]">{editingId ? "Update website content" : "Add FAQ"}</h2>
         </div>
-        <button type="button" onClick={closeForm} disabled={saving} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[9px] font-bold uppercase text-[#718071] transition-colors hover:bg-[#F4F1E8] disabled:opacity-50">Close</button>
+        <AdminCloseButton onClick={closeForm} disabled={saving} />
       </div>
 
       <form onSubmit={save} className="mt-6 grid gap-4">

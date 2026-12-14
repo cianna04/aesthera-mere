@@ -37,6 +37,7 @@ test("rejects unsupported time slots and oversized notes", () => {
   assert.equal(parseBookingRequest({ ...valid, doctor: "Dr. Dan", time: "9:30 AM" }, now)?.time, "9:30 AM");
   assert.equal(parseBookingRequest({ ...valid, doctor: "Dr. Dan", time: "9:15 AM" }, now), null);
   assert.equal(parseBookingRequest({ ...valid, notes: "x".repeat(2001) }, now), null);
+  assert.equal(parseBookingRequest({ ...valid, notes: "First line\r\nSecond line" }, now)?.notes, "First line\nSecond line");
 });
 
 test("doctor time choices follow saved weekdays, hours, and leave", () => {

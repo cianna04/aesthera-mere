@@ -58,10 +58,10 @@ export default function ConnectedOverviewWorkspace({ treatmentCount, categoryCou
     appointment.starts_at >= new Date().toISOString()).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 5), [appointments]);
 
   return <main className="px-5 pb-16 pt-7 text-[#304534] sm:px-8 lg:px-10 lg:pt-10"><div className="mx-auto max-w-[1460px]">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Clinic operations</p><h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none">Overview</h1></div><button type="button" onClick={() => void load()} disabled={state === "loading"} className="min-h-10 rounded-full border border-[#344c38]/20 px-5 font-montserrat text-[9px] font-bold uppercase disabled:opacity-50">Refresh</button></header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Clinic operations</p><h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none">Overview</h1></div></header>
     {state === "loading" && <p role="status" className="mt-8 rounded-2xl bg-white/75 p-6 font-montserrat text-xs">Loading clinic schedule…</p>}
     {state === "locked" && <p role="alert" className="mt-8 rounded-2xl bg-white/75 p-6 font-montserrat text-xs">An authorized admin session is required to view booking activity. <Link href={`/admin/login?next=${encodeURIComponent(pathname)}`} className="underline">Sign in</Link> to continue.</p>}
-    {state === "error" && <p role="alert" className="mt-8 rounded-2xl bg-white/75 p-6 font-montserrat text-xs">Scheduling data could not be loaded. Try refreshing.</p>}
+    {state === "error" && <p role="alert" className="mt-8 rounded-2xl bg-white/75 p-6 font-montserrat text-xs">Scheduling data could not be loaded. Try refreshing. <button type="button" onClick={() => void load()} className="ml-1 min-h-11 rounded px-2 font-semibold underline">Try again</button></p>}
     {state === "ready" && <>
       {truncated && <p role="alert" className="mt-5 rounded-xl bg-[#f3eadb] p-4 font-montserrat text-xs">Some older records are not included in these counts. Open Appointments or Calendar to narrow the view.</p>}
       {schedulingUnavailable && <p role="alert" className="mt-5 rounded-xl bg-[#f3eadb] p-4 font-montserrat text-xs">Booking requests are available. Confirmed scheduling is waiting for the appointments database migration.</p>}

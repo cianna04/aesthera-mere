@@ -1,5 +1,7 @@
 "use client";
 
+import AdminCloseButton from "@/components/admin/AdminCloseButton";
+
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import DoctorsContent from "@/app/doctors/DoctorsContent";
@@ -359,7 +361,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                   <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755f]">{editingId ? "Edit profile" : "New profile"}</p>
                   <h2 className="font-seasons mt-2 text-2xl text-[#4c5534]">{editingId ? "Update doctor details" : "Add a doctor"}</h2>
                 </div>
-                <button type="button" onClick={closeForm} className="font-montserrat text-[9px] font-bold uppercase text-[#4f6442]">Close</button>
+                <AdminCloseButton onClick={closeForm} />
               </div>
   
               <form onSubmit={saveDoctor} className="mt-5 space-y-4">
@@ -410,7 +412,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
             {notice && <p role="alert" className="mb-4 rounded-xl bg-[#f3e8e2] px-4 py-3 font-montserrat text-xs text-[#8a5148]">{notice}</p>}
             <div className="flex items-start justify-between gap-4">
               <div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755f]">Doctor schedule</p><h2 id="doctor-availability-title" className="font-seasons mt-2 text-2xl text-[#4c5534]">Availability</h2><p className="mt-2 font-montserrat text-xs text-[#80755f]">{availabilityDoctor.name}</p></div>
-              <button type="button" onClick={() => setAvailabilityDoctor(null)} className="font-montserrat text-[9px] font-bold uppercase text-[#4f6442]">Close</button>
+              <AdminCloseButton onClick={() => setAvailabilityDoctor(null)} />
             </div>
 
             <div className="mt-7">
@@ -511,7 +513,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
           </section>
         </div>
       )}
-      {previewOpen && <div className="scrollbar-hidden fixed inset-0 z-[100] overflow-y-auto bg-[#FFFCF3]" role="dialog" aria-modal="true" aria-label="Doctor changes preview"><div className="sticky top-0 z-[110] flex items-center justify-between gap-3 border-b border-[#80755F]/20 bg-[#293b2e] px-5 py-3 text-white"><p className="font-montserrat text-[10px] font-semibold">Preview · save to publish changes</p><button type="button" onClick={() => setPreviewOpen(false)} className="min-h-9 rounded-full border border-white/30 px-4 font-montserrat text-[9px] font-semibold uppercase">Close preview</button></div><div inert><DoctorsContent doctors={previewDoctors} /></div></div>}
+      {previewOpen && <div className="scrollbar-hidden fixed inset-0 z-[100] overflow-y-auto bg-[#FFFCF3]" role="dialog" aria-modal="true" aria-label="Doctor changes preview"><div className="sticky top-0 z-[110] flex items-center justify-between gap-3 border-b border-[#80755F]/20 bg-[#293b2e] px-5 py-3 text-white"><p className="font-montserrat text-[10px] font-semibold">Preview · save to publish changes</p><AdminCloseButton onDark label="Close preview" onClick={() => setPreviewOpen(false)} /></div><div inert><DoctorsContent doctors={previewDoctors} /></div></div>}
       </div>
     </main>
   );

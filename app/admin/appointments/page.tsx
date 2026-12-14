@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import WebsiteBookingRequestsWorkspace from "@/components/admin/WebsiteBookingRequestsWorkspace";
 
 export const metadata: Metadata = {
@@ -7,5 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default function AppointmentsPage() {
-  return <WebsiteBookingRequestsWorkspace />;
+  return <Suspense fallback={<p role="status" className="p-5 font-montserrat text-sm">Loading appointments…</p>}>
+    <WebsiteBookingRequestsWorkspace />
+  </Suspense>;
 }

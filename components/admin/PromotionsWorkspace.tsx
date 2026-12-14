@@ -1,5 +1,7 @@
 "use client";
 
+import AdminCloseButton from "@/components/admin/AdminCloseButton";
+
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -214,7 +216,7 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
 
   const promotionForm = formOpen ? (
           <section className="promo-form-reveal rounded-[22px] border border-[#80755F]/20 bg-[#F7F1E6] p-5 shadow-[0_10px_32px_rgba(51,75,57,0.055)] sm:p-7">
-            <div className="flex items-start justify-between gap-3"><div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">{editingId ? "Edit promotion" : "New promotion"}</p><h2 className="font-seasons mt-2 text-2xl">{editingId ? "Update promotion details" : "Add a promotion"}</h2></div><button type="button" onClick={closeForm} className="font-montserrat text-[9px] font-bold uppercase text-[#4F6442]">Close</button></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">{editingId ? "Edit promotion" : "New promotion"}</p><h2 className="font-seasons mt-2 text-2xl">{editingId ? "Update promotion details" : "Add a promotion"}</h2></div><AdminCloseButton onClick={closeForm} /></div>
             <form onSubmit={save} className="mt-6 space-y-6">
               <section className="space-y-4">
                 <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">Offer details</h3>

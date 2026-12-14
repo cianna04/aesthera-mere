@@ -1,5 +1,8 @@
 import type { BookingStatus, WebsiteBookingRequest } from "./admin-booking-requests";
 
+export const OPEN_BOOKING_REQUEST_EVENT = "aesthera-admin-open-booking-request";
+export const BOOKING_REQUEST_VIEWED_EVENT = "aesthera-admin-booking-request-viewed";
+
 export function parseCalendarRange(from: string | null, to: string | null) {
   if (!from || !to || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return null;
   const start = Date.parse(`${from}T00:00:00Z`);

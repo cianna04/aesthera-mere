@@ -29,10 +29,13 @@ function manilaToday(now: Date) {
 export function parseBookingRequest(input: unknown, now = new Date()): BookingRequest | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const value = input as Record<string, unknown>;
-  const clean = (key: string, max: number) => {
+  const clean = (key: string, max: number, multiline = false) => {
     const field = value[key];
-    if (typeof field !== "string" || field.length > max || /[\u0000-\u001f\u007f]/.test(field)) return null;
-    return field.trim().replace(/ +/g, " ");
+    if (typeof field !== "string" || field.length > max) return null;
+    const normalized = multiline ? field.replace(/\r\n/g, "\n") : field;
+    const controlCheck = multiline ? normalized.replace(/\n/g, "") : normalized;
+    if (/[\u0000-\u001f\u007f]/.test(controlCheck)) return null;
+    return normalized.trim().replace(/ +/g, " ");
   };
   const firstName = clean("firstName", 80);
   const lastName = clean("lastName", 80);
@@ -40,7 +43,7 @@ export function parseBookingRequest(input: unknown, now = new Date()): BookingRe
   const email = clean("email", 254);
   const date = clean("date", 10);
   const time = clean("time", 12);
-  const notes = clean("notes", 2000);
+  const notes = clean("notes", 2000, true);
   const doctor = clean("doctor", 80);
   const treatment = clean("treatment", 160);
   if (!firstName || !lastName || !phone || !email || !date || !time || notes === null || doctor === null || treatment === null) return null;

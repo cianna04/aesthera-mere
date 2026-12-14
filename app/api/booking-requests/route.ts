@@ -4,6 +4,8 @@ import { preferredSlotsForDoctor, type BookingDoctor } from "@/lib/booking-avail
 
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const error = (message: string, status: number) => Response.json({ error: message }, { status, headers });
+const submissionId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const success = (id: string, status: 200 | 201) => Response.json({ id }, { status, headers });
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
@@ -11,6 +13,8 @@ export async function POST(request: Request) {
     return error("Request not allowed.", 403);
   }
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return error("Expected JSON.", 415);
+  const keyForRequest = request.headers.get("idempotency-key")?.toLowerCase();
+  if (keyForRequest && !submissionId.test(keyForRequest)) return error("Invalid booking reference.", 400);
   if (Number(request.headers.get("content-length") || 0) > 5000) return error("Request is too large.", 413);
   let raw: string;
   try { raw = await request.text(); } catch { return error("Unable to read request.", 400); }
@@ -25,6 +29,27 @@ export async function POST(request: Request) {
   if (!url || !key) return error("Booking is temporarily unavailable. Please contact the clinic directly.", 503);
   try {
     const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const fields = {
+      first_name: booking.firstName, last_name: booking.lastName,
+      phone: booking.phone, email: booking.email, preferred_date: booking.date,
+      preferred_time: booking.time, appointment_type: booking.appointmentType,
+      consultation_type: booking.consultationType, treatment: booking.treatment,
+      preferred_doctor: booking.doctor, notes: booking.notes,
+    };
+    async function checkSaved(id: string) {
+      const { data, error: lookupError } = await supabase.from("booking_requests")
+        .select(`id,${Object.keys(fields).join(",")}`).eq("id", id).maybeSingle();
+      if (lookupError) return error("We could not verify your request. Please try again.", 503);
+      if (!data) return null;
+      const record = data as unknown as Record<string, unknown>;
+      return Object.entries(fields).every(([field, value]) => record[field] === value)
+        ? success(id, 200)
+        : error("This booking reference belongs to a different request. Return to the form and review your details.", 409);
+    }
+    if (keyForRequest) {
+      const saved = await checkSaved(keyForRequest);
+      if (saved) return saved;
+    }
     if (booking.doctor) {
       const { data: profiles, error: doctorError } = await supabase.from("doctor_profiles")
         .select("id,name,short_name,weekly_schedule,schedule_verified,leave_start_date,leave_end_date")
@@ -42,15 +67,16 @@ export async function POST(request: Request) {
       }
     }
     const { data, error: insertError } = await supabase.from("booking_requests").insert({
-      first_name: booking.firstName, last_name: booking.lastName,
-      phone: booking.phone, email: booking.email, preferred_date: booking.date,
-      preferred_time: booking.time, appointment_type: booking.appointmentType,
-      consultation_type: booking.consultationType, treatment: booking.treatment,
-      preferred_doctor: booking.doctor, notes: booking.notes,
+      ...fields,
+      ...(keyForRequest ? { id: keyForRequest } : {}),
       privacy_accepted_at: new Date().toISOString(),
     }).select("id").single();
+    if (insertError && keyForRequest) {
+      const saved = await checkSaved(keyForRequest);
+      if (saved) return saved;
+    }
     if (insertError || !data) return error("We could not save your request. Please try again or contact the clinic.", 503);
-    return Response.json({ id: data.id }, { status: 201, headers });
+    return success(data.id, 201);
   } catch {
     return error("We could not save your request. Please try again or contact the clinic.", 503);
   }

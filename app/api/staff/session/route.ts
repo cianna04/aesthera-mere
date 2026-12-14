@@ -9,7 +9,7 @@ const denied = () => NextResponse.json({ error: "Incorrect password or account u
 
 export async function GET(request: Request) {
   const staff = await staffFromRequest(request);
-  return NextResponse.json({ authenticated: Boolean(staff), role: staff?.role ?? null }, { headers });
+  return NextResponse.json({ authenticated: Boolean(staff), role: staff?.role ?? null, userId: staff?.user.id ?? null }, { headers });
 }
 
 export async function POST(request: Request) {

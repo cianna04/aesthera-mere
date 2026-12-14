@@ -1,5 +1,7 @@
 "use client";
 
+import AdminCloseButton from "@/components/admin/AdminCloseButton";
+
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
@@ -154,7 +156,7 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
     <section className="rounded-[22px] border border-[#4C5534]/12 bg-[#fffefa] p-5 shadow-[0_10px_32px_rgba(51,75,57,0.055)] sm:p-7">
       <div className="flex items-start justify-between gap-4 border-b border-[#4C5534]/12 pb-4">
         <div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755f]">{editingId ? "Edit result" : "New result"}</p><h2 className="mt-2 font-seasons text-2xl text-[#4C5534]">{editingId ? "Update result" : "Add a result"}</h2></div>
-        <button type="button" onClick={closeForm} className="rounded-full border border-[#4C5534]/18 px-4 py-2 font-montserrat text-[9px] font-bold uppercase text-[#718071] transition-colors hover:bg-[#f4f1e8]">Close</button>
+        <AdminCloseButton onClick={closeForm} />
       </div>
       <form onSubmit={save} className="mt-6 grid gap-5 md:grid-cols-2">
         <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Treatment *</span><input required value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835e] focus:ring-2 focus:ring-[#71835e]/10" placeholder="e.g. Ultraformer MPT" /></label>
