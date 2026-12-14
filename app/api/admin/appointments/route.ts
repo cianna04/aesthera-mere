@@ -1,7 +1,7 @@
 import { authorizeBookingAdmin } from "@/lib/admin-booking-auth";
 import { recordServerAudit } from "@/lib/server-audit";
 import { parseCalendarRange } from "@/lib/admin-calendar-requests";
-import { APPOINTMENT_COLUMNS, parseAppointmentTransition, parseManilaSchedule, requiresAppointmentDoctor } from "@/lib/admin-scheduling";
+import { APPOINTMENT_COLUMNS, appointmentActionWindow, parseAppointmentTransition, parseManilaSchedule, requiresAppointmentDoctor } from "@/lib/admin-scheduling";
 import { doctorScheduleError, type SchedulingDoctor } from "@/lib/admin-doctor-availability";
 import { getPublicBookingTreatments } from "@/lib/public-content";
 
@@ -118,6 +118,15 @@ export async function PATCH(request: Request) {
     if (!db) return fail("Unauthorized.", 401);
     const parsed = parseAppointmentTransition(await readBody(request));
     if (!parsed) return fail("Invalid appointment status change.", 400);
+    const { data: current, error: currentError } = await db.from("appointments")
+      .select("starts_at,ends_at").eq("id", parsed.id).maybeSingle();
+    if (currentError) return databaseError(currentError);
+    if (!current) return fail("Appointment not found.", 404);
+    const window = appointmentActionWindow(current.starts_at, current.ends_at);
+    if (parsed.status === "cancelled" && window !== "upcoming")
+      return fail("This appointment can only be cancelled before it starts.", 409);
+    if ((parsed.status === "completed" || parsed.status === "no-show") && window !== "past")
+      return fail("This appointment can only be completed or marked no-show after its scheduled time ends.", 409);
     const { data, error } = await db.rpc("admin_transition_appointment", {
       p_appointment_id: parsed.id, p_expected_updated_at: parsed.expectedUpdatedAt, p_status: parsed.status,
     });

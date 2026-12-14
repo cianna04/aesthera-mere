@@ -34,6 +34,15 @@ const dateTime = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const APPOINTMENT_DURATION_MINUTES = 30;
 
+export function appointmentActionWindow(startsAt: string, endsAt: string, now = Date.now()) {
+  const start = Date.parse(startsAt);
+  const end = Date.parse(endsAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return "invalid" as const;
+  if (now < start) return "upcoming" as const;
+  if (now < end) return "ongoing" as const;
+  return "past" as const;
+}
+
 export function appointmentInterval(date: string, startTime: string) {
   const local = `${date}T${startTime}`;
   if (!dateTime.test(local)) return null;
