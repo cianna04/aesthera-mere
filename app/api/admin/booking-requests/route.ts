@@ -23,7 +23,6 @@ export async function GET(request: Request) {
         .order("preferred_time", { ascending: true })
         .limit(1001);
       if (error) return fail("Unable to load booking requests.", 503);
-      await recordServerAudit(request, db, "booking.list_viewed", "booking_request", "collection");
       return Response.json({ requests: (data ?? []).slice(0, 1000), truncated: (data?.length ?? 0) > 1000 }, { headers });
     }
     const { data, error } = await db.from("booking_requests")
@@ -31,7 +30,6 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(1001);
     if (error) return fail("Unable to load booking requests.", 503);
-    await recordServerAudit(request, db, "booking.list_viewed", "booking_request", "collection");
     return Response.json({ requests: (data ?? []).slice(0, 1000), truncated: (data?.length ?? 0) > 1000 }, { headers });
   } catch {
     return fail("Unable to load booking requests.", 503);

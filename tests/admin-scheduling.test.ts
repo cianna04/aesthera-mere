@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
-import { appointmentActionWindow, appointmentInterval, canTransitionAppointment, doctorHasAppointmentConflict, parseManilaSchedule, parseAppointmentTransition, preferredAppointmentDoctor, requiresAppointmentDoctor, scheduledDateManila, scheduledTimeManila } from "../lib/admin-scheduling.ts";
+import { appointmentActionWindow, appointmentInterval, canTransitionAppointment, doctorHasAppointmentConflict, parseManilaSchedule, parseAppointmentTransition, preferredAppointmentDoctor, requiresAppointmentDoctor, rescheduleDraft, scheduledDateManila, scheduledTimeManila } from "../lib/admin-scheduling.ts";
 
 const requestId = "11111111-1111-4111-8111-111111111111";
 const appointmentId = "22222222-2222-4222-8222-222222222222";
@@ -21,6 +21,12 @@ test("rescheduling needs the current appointment version", () => {
   assert.equal(parsed?.expectedStatus, "confirmed");
   assert.equal(parsed?.expectedUpdatedAt, "2026-12-10T00:00:00Z");
   assert.equal(parseManilaSchedule({ ...schedule, expectedStatus: "confirmed" }), null);
+});
+
+test("reschedule drafts keep an upcoming slot and suggest a future open day for a past slot", () => {
+  const start = "2026-12-15T07:00:00Z"; // Tuesday, 3:00 PM Manila
+  assert.deepEqual(rescheduleDraft(start, Date.parse("2026-12-15T06:00:00Z")), { date: "2026-12-15", time: "15:00" });
+  assert.deepEqual(rescheduleDraft(start, Date.parse("2026-12-15T08:00:00Z")), { date: "2026-12-17", time: "15:00" });
 });
 
 test("invalid dates, ranges, identifiers and statuses cannot reach the scheduling RPC", () => {

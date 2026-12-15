@@ -68,7 +68,6 @@ export async function GET(request: Request) {
     const { data: doctors, error: doctorError } = await db.from("doctor_profiles")
       .select("id,name,short_name,schedule_verified").eq("is_published", true).order("sort_order");
     if (doctorError) return fail("Unable to load appointments.", 503);
-    await recordServerAudit(request, db, "appointment.list_viewed", "appointment", "collection");
     return Response.json({ appointments: (data ?? []).slice(0, 1000), doctors: doctors ?? [],
       doctorLedTreatments: hasRange ? [] : await doctorLedNames(), truncated: (data?.length ?? 0) > 1000 }, { headers });
   } catch { return fail("Unable to load appointments.", 503); }
@@ -112,7 +111,7 @@ export async function POST(request: Request) {
     if (error) return databaseError(error);
     const saved = Array.isArray(data) ? data[0] : data;
     if (!saved?.id) return fail("Appointment saved; refresh to view its latest details.", 503);
-    await recordServerAudit(request, db, "appointment.scheduled", "appointment", saved.id).catch(() => false);
+    await recordServerAudit(request, db, parsed.expectedStatus === "confirmed" ? "appointment.rescheduled" : "appointment.scheduled", "appointment", saved.id).catch(() => false);
     return appointmentResponse(db, saved);
   } catch { return fail("Scheduling is temporarily unavailable. Please try again.", 503); }
 }

@@ -30,7 +30,6 @@ export async function GET(request: Request) {
   if (error || !photo) return fail("Photo not found.", 404);
   const { data, error: downloadError } = await db.storage.from(bucket).download(photo.storage_path);
   if (downloadError || !data) return fail("Photo unavailable.", 503);
-  await recordServerAudit(request, db, "patient.photo_viewed", "patient_concern_photo", id);
   return new Response(data, { headers: { ...headers, "Content-Type": data.type || "application/octet-stream" } });
 }
 

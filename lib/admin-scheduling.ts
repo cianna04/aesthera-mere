@@ -60,6 +60,22 @@ export function appointmentInterval(date: string, startTime: string) {
   return { startsAt: start.toISOString(), endsAt: end.toISOString() };
 }
 
+/** Prepare a future draft without changing the confirmed appointment. */
+export function rescheduleDraft(startsAt: string, now = Date.now()) {
+  const date = scheduledDateManila(startsAt);
+  const time = scheduledTimeManila(startsAt);
+  if (Date.parse(startsAt) > now) return { date, time };
+  const firstDay = new Date(`${scheduledDateManila(new Date(now).toISOString())}T12:00:00Z`);
+  const nextTime = appointmentInterval(date, time) ? time : "11:00";
+  for (let offset = 1; offset <= 7; offset++) {
+    const day = new Date(firstDay);
+    day.setUTCDate(day.getUTCDate() + offset);
+    const candidate = day.toISOString().slice(0, 10);
+    if (appointmentInterval(candidate, nextTime)) return { date: candidate, time: nextTime };
+  }
+  return { date: "", time: nextTime };
+}
+
 export function doctorHasAppointmentConflict(
   doctorId: string, interval: { startsAt: string; endsAt: string },
   appointments: readonly Pick<ScheduledAppointment, "id" | "doctor_id" | "starts_at" | "ends_at" | "status">[],

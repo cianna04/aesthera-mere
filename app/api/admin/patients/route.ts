@@ -65,7 +65,6 @@ export async function GET(request: Request) {
     const db = await authorize(request);
     if (!db) return fail("Unauthorized.", 401);
     const result = await readPatients(db);
-    await recordServerAudit(request, db, "patient.list_viewed", "patient", "collection");
     const url = new URL(request.url);
     const search = url.searchParams.get("q")?.trim().toLowerCase() ?? "";
     const status = url.searchParams.get("status");

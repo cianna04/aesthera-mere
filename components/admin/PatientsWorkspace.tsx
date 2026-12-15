@@ -150,15 +150,9 @@ export default function PatientsWorkspace() {
         .some((value) => value.toLowerCase().includes(term));
   }).slice(0, 10) : suggestions.slice(0, 10);
 
-  async function viewPatient(patient: PatientRecord) {
+  function viewPatient(patient: PatientRecord) {
     setSelectedId(patient.id);
     setTab("overview");
-    try {
-      const response = await fetch("/api/admin/audit-logs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patientId: patient.id }) });
-      if (!response.ok) throw new Error("Patient view could not be recorded.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The patient view could not be recorded.");
-    }
   }
 
   async function savePatient(input: PatientInput) {

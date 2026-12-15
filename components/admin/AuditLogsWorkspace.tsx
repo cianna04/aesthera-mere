@@ -7,7 +7,7 @@ import { AdminLoadingRows } from "@/components/admin/AdminLoadingPlaceholders";
 
 type AuditEvent = {
   id: string; occurred_at: string; actor_user_id: string; actor_role: string;
-  action: string; entity_kind: string; entity_id: string;
+  actor_name: string | null; action: string; entity_kind: string; entity_id: string;
 };
 
 export default function AuditLogsWorkspace() {
@@ -32,7 +32,7 @@ export default function AuditLogsWorkspace() {
   const visible = useMemo(() => events.filter((event) => {
     const term = query.trim().toLowerCase();
     return (role === "all" || event.actor_role === role) &&
-      (!term || [event.action, event.entity_kind, event.entity_id, event.actor_role]
+      (!term || [event.action, event.entity_kind, event.entity_id, event.actor_role, event.actor_name ?? ""]
         .some((value) => value.toLowerCase().includes(term)));
   }), [events, query, role]);
 
@@ -43,7 +43,7 @@ export default function AuditLogsWorkspace() {
       {state === "loading" && <AdminLoadingRows label="audit history" count={5} />}
       {state === "error" && <p role="alert" className="p-8 font-montserrat text-xs text-[#8A5148]">Audit history could not be loaded. Check the database setup and try again. <button type="button" onClick={() => void load()} className="ml-1 min-h-11 rounded px-2 font-semibold underline">Try again</button></p>}
       {state === "ready" && !visible.length && <p className="p-8 font-montserrat text-xs">No recorded activity matches this view.</p>}
-      {state === "ready" && visible.length > 0 && <div className="divide-y divide-[#334b39]/10">{visible.map((event) => <article key={event.id} className="grid gap-2 px-5 py-4 font-montserrat text-xs sm:grid-cols-[170px_1fr_220px] sm:items-center"><time className="text-[#7a8079]" dateTime={event.occurred_at}>{new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(new Date(event.occurred_at))}</time><div><strong className="font-semibold text-[#304534]">{event.action}</strong><span className="mt-1 block text-[#667068]">{event.entity_kind} · {event.entity_id}</span></div><span className="break-all text-[#667068] sm:text-right">{event.actor_role}<small className="mt-1 block text-[9px]">{event.actor_user_id}</small></span></article>)}</div>}
+      {state === "ready" && visible.length > 0 && <div className="divide-y divide-[#334b39]/10">{visible.map((event) => <article key={event.id} className="grid gap-2 px-5 py-4 font-montserrat text-xs sm:grid-cols-[170px_1fr_220px] sm:items-center"><time className="text-[#7a8079]" dateTime={event.occurred_at}>{new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(new Date(event.occurred_at))}</time><div><strong className="font-semibold text-[#304534]">{event.action}</strong><span className="mt-1 block text-[#667068]">{event.entity_kind} · {event.entity_id}</span></div><span className="break-all text-[#667068] sm:text-right"><strong className="font-semibold text-[#304534]">{event.actor_name || "Unknown staff"}</strong><small className="mt-1 block text-[9px]">{event.actor_role} · {event.actor_user_id}</small></span></article>)}</div>}
     </section>
   </div></main>;
 }

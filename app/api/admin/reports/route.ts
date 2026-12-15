@@ -45,7 +45,6 @@ export async function GET(request: Request) {
   const rows = buildReportRows(requestRows.slice(0, 10000), appointmentRows.slice(0, 10000));
   const today = manilaDate(new Date().toISOString());
   const summary = overviewStats(rows, patients.count ?? 0, today, requestRows);
-  if (!overview) await recordServerAudit(request, db, "report.viewed", "report", "booking_activity");
   return Response.json({ rows, summary, today, truncated }, { headers });
 }
 
