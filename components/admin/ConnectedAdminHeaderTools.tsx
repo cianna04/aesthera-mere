@@ -16,9 +16,9 @@ function requestedSchedule(request: WebsiteBookingRequest) {
   return [dateLabel, requestedTime(request.preferred_time)].filter(Boolean).join(" · ");
 }
 
-function readSeen(storageKey: string) {
+function previousSeen(key: string): string[] {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
   } catch { return []; }
 }
@@ -32,7 +32,8 @@ export default function ConnectedAdminHeaderTools({ appointmentsHref }: { appoin
   const [seen, setSeen] = useState<string[]>([]);
   const seenAccount = useRef<string | null>(null);
   const seenRequests = useRef<string[]>([]);
-  const earlyViews = useRef(new Set<string>());
+  const pendingSeen = useRef(new Set<string>());
+  const legacySync = useRef<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const loadSequence = useRef(0);
@@ -40,27 +41,46 @@ export default function ConnectedAdminHeaderTools({ appointmentsHref }: { appoin
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
     try {
-      const session = await fetch("/api/staff/session", { cache: "no-store" });
-      const profile = await session.json() as { authenticated?: boolean; userId?: string };
-      if (!session.ok || !profile.authenticated || !profile.userId) throw new Error("Admin session required");
+      const [response, readResponse] = await Promise.all([
+        fetch("/api/admin/booking-requests", { cache: "no-store" }),
+        fetch("/api/admin/notification-reads", { cache: "no-store" }),
+      ]);
+      if (!response.ok || !readResponse.ok) throw new Error("Unable to load notifications");
+      const [result, readResult] = await Promise.all([
+        response.json() as Promise<{ requests?: WebsiteBookingRequest[] }>,
+        readResponse.json() as Promise<{ userId?: string; seen?: string[]; storageReady?: boolean }>,
+      ]);
+      if (!Array.isArray(result.requests) || !readResult.userId || !Array.isArray(readResult.seen))
+        throw new Error("Invalid notification data");
       if (sequence !== loadSequence.current) return;
-      const scope = `aesthera-booking-notifications:${profile.userId}`;
-      if (seenAccount.current !== scope) {
-        seenAccount.current = scope;
-        seenRequests.current = [...new Set([...readSeen(scope), ...earlyViews.current])].slice(-1000);
-        if (earlyViews.current.size) {
-          try { localStorage.setItem(scope, JSON.stringify(seenRequests.current)); } catch { /* Keep in this tab. */ }
-          earlyViews.current.clear();
-        }
-        setSeen(seenRequests.current);
+      if (seenAccount.current !== readResult.userId) {
+        seenAccount.current = readResult.userId;
+        pendingSeen.current.clear();
       }
-      const response = await fetch("/api/admin/booking-requests", { cache: "no-store" });
-      if (!response.ok) throw new Error("Unable to load bookings");
-      const result = await response.json() as { requests?: WebsiteBookingRequest[] };
-      if (!Array.isArray(result.requests)) throw new Error("Invalid booking data");
-      if (sequence !== loadSequence.current) return;
+      const legacyKey = `aesthera-booking-notifications:${readResult.userId}`;
+      const currentIds = new Set(result.requests.slice(0, 50).map((item) => item.id));
+      const legacy = [...new Set(previousSeen(legacyKey).filter((id) => currentIds.has(id)))];
+      seenRequests.current = [...new Set([...readResult.seen, ...legacy, ...pendingSeen.current])];
+      setSeen(seenRequests.current);
       setRequests(result.requests);
       setState("ready");
+      if (legacy.length && readResult.storageReady && legacySync.current !== legacyKey) {
+        legacySync.current = legacyKey;
+        void (async () => {
+          try {
+            for (let index = 0; index < legacy.length; index += 50) {
+              const migrated = await fetch("/api/admin/notification-reads", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ids: legacy.slice(index, index + 50) }),
+              });
+              if (!migrated.ok) return;
+            }
+            localStorage.removeItem(legacyKey);
+          } catch {
+            // The next refresh retries the one-time transfer from this browser.
+          } finally { legacySync.current = null; }
+        })();
+      }
     } catch {
       if (sequence !== loadSequence.current) return;
       setRequests([]);
@@ -70,33 +90,44 @@ export default function ConnectedAdminHeaderTools({ appointmentsHref }: { appoin
 
   const markSeen = useCallback((id: string) => {
     if (seenRequests.current.includes(id)) return;
-    const key = seenAccount.current;
-    if (!key) { earlyViews.current.add(id); return; }
-    const next = [...new Set([...readSeen(key), ...seenRequests.current, id])].slice(-1000);
-    seenRequests.current = next;
-    setSeen(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Keep the badge updated in this tab. */ }
+    pendingSeen.current.add(id);
+    seenRequests.current = [...seenRequests.current, id];
+    setSeen(seenRequests.current);
+    void (async () => {
+      try {
+        const response = await fetch("/api/admin/notification-reads", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id }),
+        });
+        if (!response.ok) throw new Error("Unable to save notification");
+      } catch {
+        if (seenAccount.current) {
+          const key = `aesthera-booking-notifications:${seenAccount.current}`;
+          try { localStorage.setItem(key, JSON.stringify([...new Set([...previousSeen(key), id])])); }
+          catch { /* Keep the read state for this open tab. */ }
+        }
+      } finally {
+        pendingSeen.current.delete(id);
+      }
+    })();
   }, []);
 
   useEffect(() => { queueMicrotask(() => { void load(); }); }, [load, pathname]);
   useEffect(() => {
     const refresh = () => { void load(); };
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") void load(); };
     const viewed = (event: Event) => {
       if (event instanceof CustomEvent && typeof event.detail === "string") markSeen(event.detail);
     };
-    const sync = (event: StorageEvent) => {
-      if (seenAccount.current && event.key === seenAccount.current) {
-        seenRequests.current = readSeen(seenAccount.current);
-        setSeen(seenRequests.current);
-      }
-    };
+    const interval = window.setInterval(refreshWhenVisible, 30_000);
     window.addEventListener(APPOINTMENTS_CHANGE_EVENT, refresh);
     window.addEventListener(BOOKING_REQUEST_VIEWED_EVENT, viewed);
-    window.addEventListener("storage", sync);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
+      window.clearInterval(interval);
       window.removeEventListener(APPOINTMENTS_CHANGE_EVENT, refresh);
       window.removeEventListener(BOOKING_REQUEST_VIEWED_EVENT, viewed);
-      window.removeEventListener("storage", sync);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [load, markSeen]);
   useEffect(() => {
