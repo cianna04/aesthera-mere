@@ -18,7 +18,7 @@ export default function TreatmentCategoryPage({ category }: { category: Treatmen
                 <span aria-current="page" className="text-[#4C5534]">{category.name}</span>
               </nav>
               <p className="mt-10 font-montserrat text-[11px] font-semibold uppercase tracking-[0.22em] text-[#80755F]">Personalized aesthetic care</p>
-              <h1 className="font-the-seasons mt-3 max-w-[760px] text-[clamp(3.5rem,7vw,6.75rem)] leading-[0.92] tracking-[-0.035em] text-[#4C5534]">{category.name}</h1>
+              <h1 className="font-seasons mt-3 max-w-[760px] text-[clamp(3.5rem,7vw,6.75rem)] leading-[0.92] tracking-[-0.035em] text-[#4C5534]">{category.name}</h1>
               <p className="mt-6 max-w-[590px] font-montserrat text-sm leading-7 text-[#80755F] sm:text-base">{category.introduction}</p>
             </div>
             <div className="relative min-h-[320px] lg:min-h-full">

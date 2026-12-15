@@ -24,8 +24,8 @@ test("doctor availability takes priority over clinic-hour day keywords", () => {
   assert.equal(matched?.id, "dr-ian");
   assert.equal(asksDoctorAvailability(question, matched), true);
   const answer = doctorAvailabilityMessage("en", matched!, requestedWeekdays(question), clinicHours);
-  assert.match(answer.text, /Monday[\s\S]*not confirmed/i);
-  assert.match(answer.text, /Wednesday:[*]* The clinic is closed/i);
+  assert.match(answer.text, /Monday[\s\S]*can't confirm/i);
+  assert.match(answer.text, /Wednesday: The clinic is closed/i);
 });
 
 test("Taglish and aliases work for all doctors", () => {
@@ -101,29 +101,38 @@ test("today and tomorrow resolve in the clinic timezone", () => {
   assert.deepEqual(requestedRelativeDay("who's on duty tomorrow?", now), { day: "Wednesday", date: "2026-12-16" });
 });
 
+test("today's availability response is concise and avoids a weekday prefix", () => {
+  const listed = { ...doctors[0], scheduleVerified: true, weeklySchedule: [{ day: "Tuesday", enabled: true, startTime: "11:00", endTime: "20:00" }] };
+  const answer = generalDoctorAvailabilityMessage("en", [listed], ["Tuesday"], clinicHours, "2026-12-15");
+  assert.match(answer, /Dr\. Ian.*scheduled/);
+  assert.doesNotMatch(answer, /^Tuesday:|published schedule|live appointment slots/);
+  assert.equal((answer.match(/confirm/gi) ?? []).length, 0);
+});
+
 test("general answer uses only verified schedules and never claims an open slot", () => {
   const unverified = generalDoctorAvailabilityMessage("en", doctors, ["Friday"], clinicHours);
-  assert.match(unverified, /can't verify a doctor on duty/i);
+  assert.match(unverified, /can't confirm which doctor is on duty/i);
   assert.doesNotMatch(unverified, /Ian|Raine|Daniel/);
   const verified = generalDoctorAvailabilityMessage("en", [{ ...doctors[0], scheduleVerified: true }], ["Friday"], clinicHours);
-  assert.match(verified, /Dr\. Ian Roces/);
-  assert.match(verified, /does not confirm live appointment slots/i);
+  assert.match(verified, /Dr\. Ian/);
+  assert.match(verified, /check with the clinic/i);
+  assert.doesNotMatch(verified, /published schedule|live appointment slots/i);
   const closed = generalDoctorAvailabilityMessage("fil", doctors, ["Wednesday"], clinicHours);
   assert.match(closed, /Sarado ang clinic/);
   const onLeave = generalDoctorAvailabilityMessage("en", [{ ...doctors[0], scheduleVerified: true, leaveStartDate: "2026-12-18", leaveEndDate: "2026-12-20" }], ["Friday"], clinicHours, "2026-12-18");
-  assert.doesNotMatch(onLeave, /Dr\. Ian Roces/);
+  assert.doesNotMatch(onLeave, /Dr\. Ian/);
 });
 
 test("unverified placeholder schedules are never presented as availability", () => {
   const answer = doctorAvailabilityMessage("en", doctors[0], ["Friday"], clinicHours);
-  assert.match(answer.text, /availability is not confirmed/i);
+  assert.match(answer.text, /can't confirm.*duty schedule/i);
   assert.doesNotMatch(answer.text, /listed for/);
 });
 
 test("future verified schedules are used with confirmation wording", () => {
   const answer = doctorAvailabilityMessage("en", { ...doctors[0], scheduleVerified: true }, ["Friday"], clinicHours);
   assert.match(answer.text, /9:00 AM–5:00 PM/);
-  assert.match(answer.text, /still needs to confirm final availability/i);
+  assert.match(answer.text, /clinic will confirm the slot/i);
 });
 
 test("known doctor leave overrides a verified weekly schedule for a specific date", () => {

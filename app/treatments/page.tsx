@@ -77,7 +77,7 @@ async function TreatmentsContent({
           <div className="space-y-12">
             {visibleCategories.map((category) => (
               <section key={category.slug} aria-label={`${category.name} collections`}>
-                {!activeCategory && <h3 className="font-the-seasons mb-6 text-3xl text-[#4C5534]">{category.name}</h3>}
+                {!activeCategory && <h3 className="font-seasons mb-6 text-3xl text-[#4C5534]">{category.name}</h3>}
                 <div className="space-y-9">
                   {[...new Set(category.groups.map((group) => group.section ?? ""))].map((section) => (
                     <div key={section || category.slug}>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 // Node's built-in TypeScript runner requires the explicit extension; the app
 // compiler resolves the same module through Next.js without this test import.
 // @ts-expect-error allowImportingTsExtensions is intentionally test-runner-only.
-import { asksAssistantIdentity, asksClinicLocation, asksDoctorOverview, asksDoctorProfile, asksGeneralPriceList, asksPromotionOverview, asksTreatmentOverview, classifyPriorityIntent, isBookingIntent, isContextFollowUp, languageFor, type PriorityIntent } from "../lib/assistant-policy.ts";
+import { asksAssistantIdentity, asksClinicLocation, asksDoctorOverview, asksDoctorProfile, asksGeneralPriceList, asksPromotionOverview, asksTreatmentOverview, classifyPriorityIntent, isBookingIntent, isDoctorBookingRequest, isContextFollowUp, languageFor, type PriorityIntent } from "../lib/assistant-policy.ts";
 
 type Scenario = {
   input: string;
@@ -268,4 +268,13 @@ test("doctor list and individual profile questions are distinct", () => {
   assert.equal(asksDoctorProfile("Doc Dan"), true);
   assert.equal(asksDoctorProfile("information on Dr. Raine"), true);
   assert.equal(asksDoctorProfile("details about Doc Ian"), true);
+});
+
+test("doctor booking intent takes precedence over profile wording", () => {
+  for (const question of ["I want to book Doc Ian", "I want to have a treatment with Doc Ian", "Gusto ko mag-book kay Doc Ian", "Can I see Dr. Raine for treatment?", "book with him"]) {
+    assert.equal(isDoctorBookingRequest(question), true, question);
+  }
+  for (const question of ["Who is Doc Ian?", "What doctors do you have?", "Is there a doctor available today?", "When is Dr. Raine on duty?", "I need to reschedule my appointment"]) {
+    assert.equal(isDoctorBookingRequest(question), false, question);
+  }
 });

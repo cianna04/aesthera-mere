@@ -35,6 +35,14 @@ export const isBookingIntent = (q: string) =>
   /\b(book|booking|appointment|consultation|konsultasyon|schedule)\b|(?:mag|pa|magpa)[\s-]*bo+ok|bo+book|(?:mag|pa|magpa)[\s-]*schedule/.test(q)
   && !/cancel|resched|move|lipat/.test(q);
 
+export const isDoctorBookingRequest = (value: string) => {
+  const q = normalizeAssistantText(value);
+  if (/\b(?:cancel|resched\w*|move|lipat)\b/.test(q)) return false;
+  return /\b(?:book|booking|appointment|consultation|konsultasyon|mag-?book|pa-?book|magpa-?book|bo+ok)\b/.test(q)
+    || /\b(?:want|wanna|like|need|gusto|magpa|mag|pa|pwede|puwede|can i|could i)\b.{0,70}\b(?:treatment|consult|see|visit|meet|appointment|session|magpagamot|magpa-?treat)\b/.test(q)
+    || /\b(?:treatment|consult|see|visit|meet|appointment|session)\b.{0,50}\b(?:with|kay|ni|si)\b/.test(q);
+};
+
 /**
  * High-level website intents that must keep working when Gemini is unavailable.
  * These deliberately match ways people ask, rather than one exact sentence.

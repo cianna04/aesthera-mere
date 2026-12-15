@@ -22,7 +22,7 @@ function TreatmentCategory({
 }) {
   return (
     <div className="min-w-0">
-      <h3 className="font-the-seasons mb-4 text-[22px] font-bold leading-[1.2] text-[#4C5534] sm:mb-5 sm:text-[25px]">
+      <h3 className="font-seasons mb-4 text-[22px] font-bold leading-[1.2] text-[#4C5534] sm:mb-5 sm:text-[25px]">
         <Link href={`/treatments/${category.slug}`} onClick={onClose} className="transition-opacity hover:opacity-70">{category.title}</Link>
       </h3>
 

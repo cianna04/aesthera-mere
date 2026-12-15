@@ -15,7 +15,7 @@ export default function Treatments({ categories }: { categories: TreatmentCatego
     <section id="treatments" className="bg-[#FFFCF3] px-5 py-10 font-montserrat md:px-10 md:py-14">
       <div className="mx-auto max-w-[1280px]">
         <div className="mb-9 text-center">
-          <h2 data-motion="title" data-motion-delay="0" className="text-4xl leading-tight text-[#4C5534] md:text-5xl" style={{ fontFamily: '"The Seasons", Georgia, serif' }}>Explore Our Treatments</h2>
+          <h2 data-motion="title" data-motion-delay="0" className="font-seasons text-4xl leading-tight text-[#4C5534] md:text-5xl">Explore Our Treatments</h2>
           <p data-motion="text" data-motion-delay="100" className="mt-3 text-sm text-[#80755F]">Discover care thoughtfully curated for you.</p>
         </div>
 
@@ -46,19 +46,19 @@ export default function Treatments({ categories }: { categories: TreatmentCatego
                     className="absolute inset-0 z-10 flex w-full flex-col items-start justify-end p-5 text-left text-white focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-white lg:hidden"
                   >
                     <span className="mb-2 text-[10px] tracking-[0.22em]">0{i + 1}</span>
-                    <span className="font-the-seasons text-2xl leading-tight">{category.name}</span>
+                    <span className="font-seasons text-2xl leading-tight">{category.name}</span>
                     <span className="mt-3 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.1em]">{open ? "Hide treatments" : "Explore treatments"} <span aria-hidden="true">{open ? "−" : "+"}</span></span>
                   </button>
 
                   {/* Desktop: category heading is shown by default, and the links replace it on hover or keyboard focus. */}
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden p-5 text-white transition-opacity duration-300 lg:block lg:group-hover:opacity-0 lg:group-focus-within:opacity-0">
                     <span className="text-[10px] tracking-[0.22em]">0{i + 1}</span>
-                    <h3 className="font-the-seasons mt-2 text-[clamp(19px,1.8vw,27px)] leading-tight">{category.name}</h3>
+                    <h3 className="font-seasons mt-2 text-[clamp(19px,1.8vw,27px)] leading-tight">{category.name}</h3>
                     <p className="mt-4 inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.12em]">Hover to explore <ChevronRightIcon className="h-3 w-3" /></p>
                   </div>
                   <nav aria-label={`${category.name} treatments`} className={`pointer-events-none absolute inset-0 hidden flex-col overflow-y-auto px-4 py-4 text-white opacity-0 transition-opacity duration-300 lg:flex lg:group-hover:pointer-events-auto lg:group-hover:opacity-100 lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100 ${category.slug === "other-treatments" ? "scrollbar-hidden" : ""}`}>
                     <p className="mb-1 text-[9px] uppercase tracking-[0.18em] text-[#FFFCF3]">Explore treatments</p>
-                    <h3 className="font-the-seasons mb-2 text-xl leading-tight">{category.name}</h3>
+                    <h3 className="font-seasons mb-2 text-xl leading-tight">{category.name}</h3>
                     <div className="border-t border-white/40 pt-1">
                       {category.groups.map((group, index) => (
                         <div key={group.slug}>

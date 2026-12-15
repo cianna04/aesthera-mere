@@ -82,7 +82,7 @@ export const doctorFromQuestion = (question: string, doctors: DoctorProfile[]) =
 };
 
 export const doctorAvailabilityContext = (contextId: string | undefined, doctors: DoctorProfile[]) => {
-  const doctorId = contextId?.match(/^doctor-availability-(.+)$/)?.[1];
+  const doctorId = contextId?.match(/^doctor-(?:availability|booking)-(.+)$/)?.[1];
   return doctorId ? doctors.find((doctor) => doctor.id === doctorId) : undefined;
 };
 
@@ -132,34 +132,34 @@ export function doctorAvailabilityMessage(language: AssistantAvailabilityLanguag
   if (!days.length) return {
     contextId,
     text: language === "fil"
-      ? `Anong araw mo gustong i-check para kay **${doctor.name}**? Hindi guaranteed ang doctor schedule hangga't hindi kino-confirm ng clinic.`
-      : `Which day would you like to check for **${doctor.name}**? The doctor's schedule is not guaranteed until the clinic confirms it.`,
+      ? `Anong araw ang gusto mong i-check para kay **${doctor.shortName}**?`
+      : `Which day would you like me to check for **${doctor.shortName}**?`,
   };
   const lines = days.map((day) => {
     const label = language === "fil" ? filipinoWeekday[day] : day;
+    const prefix = date ? "" : `${label}: `;
     const clinic = clinicStatusForDay(day, clinicHours);
-    if (clinic.closed) return language === "fil" ? `- **${label}:** Sarado ang clinic.` : `- **${label}:** The clinic is closed.`;
+    if (clinic.closed) return `${prefix}${language === "fil" ? "Sarado ang clinic." : "The clinic is closed."}`;
     if (date && doctorIsOnLeave(doctor, date))
-      return language === "fil" ? `- **${label}:** Naka-list si **${doctor.name}** na naka-leave.` : `- **${label}:** **${doctor.name}** is listed as on leave.`;
+      return `${prefix}${language === "fil" ? `Naka-leave si **${doctor.shortName}**.` : `**${doctor.shortName}** is on leave.`}`;
     const workingDay = doctor.scheduleVerified ? doctor.weeklySchedule.find((item) => item.day.toLowerCase() === day.toLowerCase()) : undefined;
     if (workingDay?.enabled) {
       const schedule = `${formatTime(workingDay.startTime)}–${formatTime(workingDay.endTime)}`;
       return language === "fil"
-        ? `- **${label}:** Naka-list si **${doctor.name}** nang **${schedule}**. Iko-confirm pa rin ng clinic ang final availability.`
-        : `- **${label}:** **${doctor.name}** is listed for **${schedule}**. The clinic still needs to confirm final availability.`;
+        ? `${prefix}Naka-schedule si **${doctor.shortName}** nang **${schedule}**.`
+        : `${prefix}**${doctor.shortName}** is scheduled **${schedule}**.`;
     }
     if (workingDay) return language === "fil"
-      ? `- **${label}:** Walang verified schedule si **${doctor.name}** sa araw na ito.`
-      : `- **${label}:** **${doctor.name}** has no verified schedule listed for this day.`;
-    const openHours = clinic.hours ? ` (**${clinic.hours}**)` : "";
+      ? `${prefix}Walang naka-list na duty si **${doctor.shortName}**.`
+      : `${prefix}**${doctor.shortName}** is not listed on duty.`;
     return language === "fil"
-      ? `- **${label}:** Bukas ang clinic${openHours}, pero hindi pa confirmed ang availability ni **${doctor.name}**.`
-      : `- **${label}:** The clinic is open${openHours}, but **${doctor.name}**'s availability is not confirmed.`;
+      ? `${prefix}Hindi ko ma-confirm ang duty ni **${doctor.shortName}**.`
+      : `${prefix}I can't confirm **${doctor.shortName}**'s duty schedule.`;
   });
   const closing = language === "fil"
-    ? "Gamitin ang **Book Now** para mag-request ng schedule. Clinic staff pa rin ang magko-confirm ng doctor, date, at oras."
-    : "Use **Book Now** to request a schedule. Clinic staff will still confirm the doctor, date, and time.";
-  return { contextId, text: `${lines.join("\n")}\n\n${closing}` };
+    ? "Puwede kang mag-request sa **Book Now**; iko-confirm ng clinic ang slot."
+    : "Use **Book Now** to request a time; the clinic will confirm the slot.";
+  return { contextId, text: `${lines.join(days.length > 1 ? "\n" : "")} ${closing}`.trim() };
 }
 
 export function generalDoctorAvailabilityMessage(
@@ -174,22 +174,23 @@ export function generalDoctorAvailabilityMessage(
     : "Which day would you like to check? The clinic can confirm which doctor and time are available. You can send a request with **Book Now**.";
   const lines = days.map((day) => {
     const label = language === "fil" ? filipinoWeekday[day] : day;
+    const prefix = date ? "" : `${label}: `;
     if (clinicStatusForDay(day, clinicHours).closed) return language === "fil"
-      ? `**${label}:** Sarado ang clinic.` : `**${label}:** The clinic is closed.`;
+      ? `${prefix}Sarado ang clinic.` : `${prefix}The clinic is closed.`;
     const listed = doctors.filter((doctor) => doctor.scheduleVerified
       && doctor.weeklySchedule.some((item) => item.day.toLowerCase() === day.toLowerCase() && item.enabled)
       && (!date || !doctorIsOnLeave(doctor, date)));
     if (!listed.length) return language === "fil"
-      ? `**${label}:** Wala akong ma-verify na doctor na naka-duty mula sa published schedule.`
-      : `**${label}:** I can't verify a doctor on duty from the published schedule.`;
+      ? `${prefix}Hindi ko ma-confirm kung sinong doctor ang naka-duty.`
+      : `${prefix}I can't confirm which doctor is on duty.`;
     return language === "fil"
-      ? `**${label}:** Naka-list sa verified weekly schedule: ${listed.map((doctor) => `**${doctor.name}**`).join(", ")}.`
-      : `**${label}:** Listed on the verified weekly schedule: ${listed.map((doctor) => `**${doctor.name}**`).join(", ")}.`;
+      ? `${prefix}Naka-schedule si ${listed.map((doctor) => `**${doctor.shortName}**`).join(", ")}.`
+      : `${prefix}${listed.map((doctor) => `**${doctor.shortName}**`).join(", ")} ${listed.length === 1 ? "is" : "are"} scheduled.`;
   });
   const closing = language === "fil"
-    ? "Hindi nito kino-confirm ang live appointment slots. Mag-request sa **Book Now** o itanong sa clinic ang final availability."
-    : "This does not confirm live appointment slots. Use **Book Now** or ask the clinic to confirm availability.";
-  return `${lines.join("\n")}\n\n${closing}`;
+    ? "Para sa available na oras, mag-request sa **Book Now** o itanong sa clinic."
+    : "For an available time, use **Book Now** or check with the clinic.";
+  return `${lines.join("\n")} ${closing}`;
 }
 
 export function unknownDoctorAvailabilityMessage(

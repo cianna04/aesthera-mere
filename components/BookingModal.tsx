@@ -113,7 +113,8 @@ export default function BookingModal({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [treatment, setTreatment] = useState(initialTreatment);
-  const [doctor, setDoctor] = useState(initialDoctor);
+  const preselectedDoctor = doctorOptions.find((item) => item.id === initialDoctor)?.shortName ?? initialDoctor;
+  const [doctor, setDoctor] = useState(preselectedDoctor);
   const [notes, setNotes] = useState("");
   const [privacy, setPrivacy] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -533,7 +534,7 @@ export default function BookingModal({
                           setAppointmentType(item);
                           if (item === "consultation") {
                             setTreatment("");
-                            setDoctor(initialDoctor);
+                            setDoctor(preselectedDoctor);
                             setTime("");
                           } else if (!doctorLedTreatments.has(treatment)) {
                             setDoctor("");
@@ -671,7 +672,7 @@ export default function BookingModal({
                       const nextTreatment = event.target.value;
                       setTreatment(nextTreatment);
                       if (doctorLedTreatments.has(nextTreatment)) {
-                        if (!doctor && initialDoctor) { setDoctor(initialDoctor); setTime(""); }
+                        if (!doctor && preselectedDoctor) { setDoctor(preselectedDoctor); setTime(""); }
                       } else {
                         setDoctor("");
                         setTime("");

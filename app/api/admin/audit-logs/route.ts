@@ -10,6 +10,7 @@ export async function GET(request: Request) {
   if (!db) return Response.json({ error: "Audit storage is unavailable." }, { status: 503, headers });
   const { data, error } = await db.from("admin_audit_events")
     .select("id,occurred_at,actor_user_id,actor_role,action,entity_kind,entity_id")
+    .not("action", "ilike", "%viewed%")
     .order("occurred_at", { ascending: false }).limit(500);
   if (error) return Response.json({ error: "Audit history could not be loaded." }, { status: 503, headers });
   const events = data ?? [];

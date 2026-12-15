@@ -1,4 +1,5 @@
 import type { TreatmentCategory } from "@/data/treatments";
+import { createClient } from "@supabase/supabase-js";
 import { getContentEntries } from "@/lib/site-content";
 import { getDoctorProfiles } from "@/lib/doctors";
 import { getPublicClinicDetails, getPublicFAQs, getPublicPromotions, getPublicResults, getPublicTreatmentCategories } from "@/lib/public-content";
@@ -19,6 +20,7 @@ import {
   unknownDoctorMessage,
 } from "@/lib/assistant-availability";
 import type { DoctorProfile } from "@/types/doctor";
+import { availableDoctorSlots } from "@/lib/booking-availability";
 import { buildTreatmentAliases, buildTreatmentAnswer, buildTreatmentPriceBlock, containsTreatmentPhrase, normalizeSearchText, treatmentMatchScore, treatmentQuestionIntent, unconfirmedTreatmentDetail, type TreatmentKnowledge, type UnconfirmedTreatmentDetail } from "@/lib/assistant-content";
 import { readAssistantContext, writeAssistantContext, type AssistantContext, type AssistantStage } from "@/lib/assistant-context";
 import { catalogPage } from "@/lib/assistant-catalog";
@@ -36,6 +38,7 @@ import {
   conversationLanguage,
   isAmbiguousQuestion,
   isBookingIntent,
+  isDoctorBookingRequest,
   isContextFollowUp,
   normalizeAssistantText,
   type AssistantLanguage,
@@ -47,10 +50,35 @@ export type AssistantReply = {
   consult: boolean;
   mode: "website" | "gemini";
   contextId?: string;
+  bookingDoctorId?: string;
 };
 type AssistantCoreReply = AssistantReply & { stage?: AssistantStage };
 
 type Entry = { id: string; question: string; answer: string; href: string; aliases?: string[] };
+
+async function fullyBookedDoctors(date: string, doctors: DoctorProfile[]): Promise<Set<string> | null> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key || !doctors.length) return null;
+  try {
+    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const start = new Date(`${date}T00:00:00+08:00`);
+    const end = new Date(start.getTime() + 86_400_000);
+    const { data, error } = await db.from("appointments").select("doctor_id,starts_at,ends_at")
+      .in("doctor_id", doctors.map((doctor) => doctor.id)).eq("status", "confirmed")
+      .lt("starts_at", end.toISOString()).gt("ends_at", start.toISOString());
+    if (error) return null;
+    const currentTime = Date.now();
+    return new Set(doctors.filter((doctor) => availableDoctorSlots(date, doctor,
+      (data ?? []).filter((item) => item.doctor_id === doctor.id))
+      .every((slot) => {
+        const [time, meridiem] = slot.split(" ");
+        const [hour, minute] = time.split(":").map(Number);
+        const startsAt = start.getTime() + ((hour % 12 + (meridiem === "PM" ? 12 : 0)) * 60 + minute) * 60_000;
+        return startsAt <= currentTime;
+      })).map((doctor) => doctor.id));
+  } catch { return null; }
+}
 
 const peso = (value?: number) => value === undefined ? "" : `₱${value.toLocaleString("en-PH")}`;
 
@@ -159,13 +187,14 @@ async function websiteEntries(doctors: DoctorProfile[], categories: TreatmentCat
 
 const reply = (
   text: string,
-  options: { consult?: boolean; mode?: AssistantReply["mode"]; contextId?: string; stage?: AssistantStage } = {},
+  options: { consult?: boolean; mode?: AssistantReply["mode"]; contextId?: string; stage?: AssistantStage; bookingDoctorId?: string } = {},
 ): AssistantCoreReply => ({
   text: text.replace(/\s*—\s*/g, ": "),
   sources: [],
   consult: options.consult ?? false,
   mode: options.mode ?? "website",
   ...(options.contextId ? { contextId: options.contextId } : {}),
+  ...(options.bookingDoctorId ? { bookingDoctorId: options.bookingDoctorId } : {}),
   ...(options.stage ? { stage: options.stage } : {}),
 });
 
@@ -604,6 +633,15 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
     return reply(unavailableDoctorScheduleFollowUp(language, requestedWeekdays(q), byId.get("clinic-hours")!.answer),
       { consult: true, contextId: "doctor-source-unavailable" });
   }
+  if (priority === null && isDoctorBookingRequest(q) && (namedDoctor || explicitDoctorReference || availabilityContext)) {
+    if (explicitDoctorReference && !namedDoctor) return reply(
+      unknownDoctorMessage(language, explicitDoctorReference, doctors, true), { consult: true });
+    const bookingDoctor = namedDoctor ?? availabilityContext!;
+    return reply(language === "fil"
+      ? `Puwede kang mag-request ng appointment kay **${bookingDoctor.shortName}**. I-tap ang **Book Now**; naka-select na siya sa form. Pipili ka ng preferred date at time, at iko-confirm ng clinic ang final schedule.`
+      : `You can request an appointment with **${bookingDoctor.shortName}**. Tap **Book Now**; the doctor will be selected in the form. Choose a preferred date and time, then the clinic will confirm the schedule.`,
+      { consult: true, bookingDoctorId: bookingDoctor.id, contextId: `doctor-booking-${bookingDoctor.id}` });
+  }
   if ((priority === null || priority === "doctor_comparison") && explicitDoctorReference && !namedDoctor && asksAvailabilityQuestion(q)) {
     const clinicHours = byId.get("clinic-hours")!.answer;
     return reply(unknownDoctorAvailabilityMessage(language, explicitDoctorReference, availabilityDays, clinicHours), { consult: true });
@@ -613,11 +651,22 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
   if ((priority === null || priority === "doctor_comparison") && (asksDoctorAvailability(q, namedDoctor) || availabilityFollowUp)) {
     const clinicHours = byId.get("clinic-hours")!.answer;
     const availability = doctorAvailabilityMessage(language, availabilityDoctor!, availabilityDays, clinicHours, relativeDay?.date);
-    return reply(availability.text, { consult: true, contextId: availability.contextId });
+    const booked = relativeDay && availabilityDoctor!.scheduleVerified
+      ? await fullyBookedDoctors(relativeDay.date, [availabilityDoctor!]) : null;
+    const noTimes = booked?.has(availabilityDoctor!.id)
+      ? language === "fil" ? " Wala nang oras na puwedeng i-request para sa araw na iyon." : " No request times remain for that day."
+      : "";
+    return reply(`${availability.text}${noTimes}`, { consult: true, contextId: availability.contextId, bookingDoctorId: availabilityDoctor!.id });
   }
   if ((priority === null || priority === "doctor_comparison") && !explicitDoctorReference && asksGeneralDoctorAvailability(q)) {
     const clinicHours = byId.get("clinic-hours")!.answer;
-    return reply(generalDoctorAvailabilityMessage(language, doctors, availabilityDays, clinicHours, relativeDay?.date), { consult: true });
+    const scheduled = relativeDay ? doctors.filter((doctor) => doctor.scheduleVerified
+      && doctor.weeklySchedule.some((item) => item.day.toLowerCase() === relativeDay.day.toLowerCase() && item.enabled)) : [];
+    const booked = relativeDay && scheduled.length ? await fullyBookedDoctors(relativeDay.date, scheduled) : null;
+    const noTimes = booked && scheduled.every((doctor) => booked.has(doctor.id))
+      ? language === "fil" ? " Wala nang oras na puwedeng i-request para sa araw na iyon." : " No request times remain for that day."
+      : "";
+    return reply(`${generalDoctorAvailabilityMessage(language, doctors, availabilityDays, clinicHours, relativeDay?.date)}${noTimes}`, { consult: true });
   }
   if (priority === null && explicitDoctorReference && !namedDoctor && (asksDoctorProfile(q) || isBookingIntent(q))) {
     const bookingRequested = isBookingIntent(q);
