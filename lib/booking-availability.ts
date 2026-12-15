@@ -58,3 +58,27 @@ export function availableDoctorSlots(date: string, doctor: BookingDoctor, appoin
     });
   });
 }
+
+/** Public availability by date and time; values contain doctor IDs only. */
+export function doctorSlotsByDate(
+  month: string,
+  doctors: readonly BookingDoctor[],
+  appointments: readonly { doctor_id: string | null; starts_at: string; ends_at: string }[],
+) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const days: Record<string, Record<string, string[]>> = {};
+  const occupiedByDoctor = new Map(doctors.map((doctor) => [doctor.id, appointments.filter((item) => item.doctor_id === doctor.id)]));
+  for (let day = 1; day <= lastDay; day++) {
+    const date = `${month}-${String(day).padStart(2, "0")}`;
+    if (!isClinicBookingDay(date)) continue;
+    const slots: Record<string, string[]> = {};
+    for (const doctor of doctors) {
+      for (const slot of availableDoctorSlots(date, doctor, occupiedByDoctor.get(doctor.id) ?? [])) {
+        (slots[slot] ??= []).push(doctor.id);
+      }
+    }
+    if (Object.keys(slots).length) days[date] = slots;
+  }
+  return days;
+}

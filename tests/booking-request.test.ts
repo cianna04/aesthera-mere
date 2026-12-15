@@ -3,7 +3,7 @@ import test from "node:test";
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
 import { parseBookingRequest } from "../lib/booking-request.ts";
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
-import { availableDoctorSlots, preferredSlotsForDoctor } from "../lib/booking-availability.ts";
+import { availableDoctorSlots, doctorSlotsByDate, preferredSlotsForDoctor } from "../lib/booking-availability.ts";
 
 const valid = {
   firstName: "Maria", lastName: "Reyes", phone: "+63 917 123 4567",
@@ -72,4 +72,20 @@ test("confirmed appointment hides every overlapping doctor slot, not the adjacen
   assert.equal(slots.includes("11:00 AM"), false);
   assert.equal(slots.includes("11:30 AM"), false);
   assert.equal(slots.includes("12:00 PM"), true);
+});
+
+test("no-preference availability excludes leave, closed days, and fully booked times while listing open doctors", () => {
+  const base = { scheduleVerified: true, leaveStartDate: null, leaveEndDate: null,
+    weeklySchedule: [{ day: "Monday", enabled: true, startTime: "11:00", endTime: "12:00" }] };
+  const doctors = [
+    { ...base, id: "doctor-1", name: "Dr. One", shortName: "Dr. One", leavePeriods: [{ startDate: "2026-12-21", endDate: "2026-12-21" }] },
+    { ...base, id: "doctor-2", name: "Dr. Two", shortName: "Dr. Two", leavePeriods: [] },
+  ];
+  const slots = doctorSlotsByDate("2026-12", doctors, [
+    { doctor_id: "doctor-2", starts_at: "2026-12-14T03:00:00Z", ends_at: "2026-12-14T03:30:00Z" },
+    { doctor_id: "doctor-2", starts_at: "2026-12-21T03:00:00Z", ends_at: "2026-12-21T04:00:00Z" },
+  ]);
+  assert.deepEqual(slots["2026-12-14"], { "11:00 AM": ["doctor-1"], "11:30 AM": ["doctor-1", "doctor-2"] });
+  assert.equal(slots["2026-12-21"], undefined);
+  assert.equal(slots["2026-12-16"], undefined);
 });
