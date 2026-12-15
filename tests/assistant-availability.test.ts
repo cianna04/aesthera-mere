@@ -6,7 +6,7 @@ import type { DoctorProfile } from "../types/doctor.ts";
 
 const doctor = (id: string, name: string, shortName: string): DoctorProfile => ({
   id, slug: id, name, shortName, title: "Aesthetic Physician", tagline: "", image: "", homeSummary: "", homeImage: "",
-  biography: [], expertise: [], credentials: [], affiliations: [], leaveStartDate: null, leaveEndDate: null,
+  biography: [], expertise: [], credentials: [], affiliations: [], leaveStartDate: null, leaveEndDate: null, leavePeriods: [],
   weeklySchedule: [{ day: "Friday", enabled: true, startTime: "09:00", endTime: "17:00" }],
   scheduleVerified: false, sortOrder: 1, createdAt: "", updatedAt: "",
 });
@@ -131,6 +131,11 @@ test("known doctor leave overrides a verified weekly schedule for a specific dat
   const answer = doctorAvailabilityMessage("en", onLeave, ["Friday"], clinicHours, "2026-12-18");
   assert.match(answer.text, /on leave/i);
   assert.doesNotMatch(answer.text, /listed for/);
+  const separatePeriods = { ...doctors[0], scheduleVerified: true, leavePeriods: [
+    { startDate: "2026-12-18", endDate: "2026-12-18" },
+    { startDate: "2027-01-01", endDate: "2027-01-02" },
+  ] };
+  assert.match(doctorAvailabilityMessage("en", separatePeriods, ["Friday"], clinicHours, "2027-01-01").text, /on leave/i);
 });
 
 test("unknown doctor profile questions identify the name without substituting the whole team", () => {

@@ -1,16 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
 import { recordServerAudit } from "@/lib/server-audit";
-import { asDoctorProfile, doctorColumns, type DoctorRow } from "@/lib/doctors";
-import type { DoctorProfileInput, DoctorWorkingDay } from "@/types/doctor";
+import { asDoctorProfile, doctorColumns, doctorLegacyColumns, type DoctorRow } from "@/lib/doctors";
+import { missingLeavePeriodsColumn } from "@/lib/doctor-leave";
+import type { DoctorProfileInput } from "@/types/doctor";
 
 const bucket = "doctor-images";
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const fail = (message: string, status: number) => Response.json({ error: message }, { status, headers });
 const idPattern = /^[a-z0-9][a-z0-9-]{1,99}$/;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+type WebsiteDoctorInput = Omit<DoctorProfileInput, "leaveStartDate" | "leaveEndDate" | "leavePeriods" | "weeklySchedule" | "scheduleVerified">;
 
 function database() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -24,18 +24,7 @@ function strings(value: unknown, maxItems: number, maxLength: number): value is 
     typeof item === "string" && item.length <= maxLength);
 }
 
-function workingDays(value: unknown): value is DoctorWorkingDay[] {
-  const weekdays = new Set(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
-  return Array.isArray(value) && value.length <= 7 && new Set(value.map((item) => item?.day)).size === value.length && value.every((item) =>
-    item && typeof item === "object" && !Array.isArray(item) &&
-    typeof item.day === "string" && weekdays.has(item.day) &&
-    typeof item.enabled === "boolean" &&
-    typeof item.startTime === "string" && (item.startTime === "" || timePattern.test(item.startTime)) &&
-    typeof item.endTime === "string" && (item.endTime === "" || timePattern.test(item.endTime)) &&
-    (!item.enabled || item.startTime !== "" && item.endTime !== "" && item.endTime > item.startTime));
-}
-
-function validDoctor(value: unknown): value is DoctorProfileInput {
+function validDoctor(value: unknown): value is WebsiteDoctorInput {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const doctor = value as Record<string, unknown>;
   return typeof doctor.name === "string" && doctor.name.trim().length > 0 && doctor.name.length <= 180 &&
@@ -48,14 +37,7 @@ function validDoctor(value: unknown): value is DoctorProfileInput {
     typeof doctor.homeImage === "string" &&
     strings(doctor.biography, 20, 3000) && strings(doctor.expertise, 30, 500) &&
     strings(doctor.credentials, 30, 1000) && strings(doctor.affiliations, 30, 1000) &&
-    (doctor.leaveStartDate === null || typeof doctor.leaveStartDate === "string" && datePattern.test(doctor.leaveStartDate)) &&
-    (doctor.leaveEndDate === null || typeof doctor.leaveEndDate === "string" && datePattern.test(doctor.leaveEndDate)) &&
-    workingDays(doctor.weeklySchedule) &&
-    typeof doctor.sortOrder === "number" && Number.isInteger(doctor.sortOrder) && doctor.sortOrder >= 0 && doctor.sortOrder <= 10000 &&
-    (doctor.scheduleVerified === undefined || typeof doctor.scheduleVerified === "boolean") &&
-    (doctor.scheduleVerified !== true || doctor.weeklySchedule.length === 7 && doctor.weeklySchedule.some((day: DoctorWorkingDay) => day.enabled)) &&
-    ((doctor.leaveStartDate === null && doctor.leaveEndDate === null) ||
-      (typeof doctor.leaveStartDate === "string" && typeof doctor.leaveEndDate === "string" && doctor.leaveStartDate <= doctor.leaveEndDate));
+    typeof doctor.sortOrder === "number" && Number.isInteger(doctor.sortOrder) && doctor.sortOrder >= 0 && doctor.sortOrder <= 10000;
 }
 
 function decodeImage(dataUrl: string) {
@@ -117,15 +99,14 @@ export async function POST(request: Request) {
       slug, name: input.name.trim(), short_name: input.shortName.trim(), title: input.title.trim(),
       tagline: input.tagline.trim(), image, home_summary: input.homeSummary.trim(), home_image: homeImage,
       biography: input.biography, expertise: input.expertise, credentials: input.credentials,
-      affiliations: input.affiliations, leave_start_date: input.leaveStartDate,
-      leave_end_date: input.leaveEndDate, weekly_schedule: input.weeklySchedule,
-      sort_order: input.sortOrder, updated_at: new Date().toISOString(),
-      schedule_verified: input.scheduleVerified === true,
+      affiliations: input.affiliations, sort_order: input.sortOrder,
+      updated_at: new Date().toISOString(),
     };
     const mutation = editing
       ? db.from("doctor_profiles").update(values).eq("id", id).eq("is_published", true)
-      : db.from("doctor_profiles").insert({ id, ...values, schedule_verified: false, is_published: true });
-    const { data, error } = await mutation.select(doctorColumns).single();
+      : db.from("doctor_profiles").insert({ id, ...values, leave_start_date: null, leave_end_date: null,
+        weekly_schedule: [], schedule_verified: false, is_published: true });
+    const { data, error } = await mutation.select("id").single();
     if (error) {
       if (error.code === "23505") {
         if (uploaded.length) await db.storage.from(bucket).remove(uploaded);
@@ -134,7 +115,13 @@ export async function POST(request: Request) {
       throw new Error("Unable to save the doctor profile.");
     }
     await recordServerAudit(request, db, "doctor.updated", "doctor", data.id);
-    return Response.json({ doctor: asDoctorProfile(data as DoctorRow) }, { headers });
+    const refreshed = await db.from("doctor_profiles").select(doctorColumns).eq("id", id).single();
+    if (missingLeavePeriodsColumn(refreshed.error)) {
+      const fallback = await db.from("doctor_profiles").select(doctorLegacyColumns).eq("id", id).single();
+      if (!fallback.error) return Response.json({ doctor: asDoctorProfile(fallback.data as DoctorRow) }, { headers });
+    }
+    if (refreshed.error) return fail("Doctor profile saved. Refresh to see the latest details.", 503);
+    return Response.json({ doctor: asDoctorProfile(refreshed.data as DoctorRow) }, { headers });
   } catch (error) {
     if (uploaded.length) await db.storage.from(bucket).remove(uploaded);
     const message = error instanceof Error ? error.message : "Unable to save the doctor profile.";

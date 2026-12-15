@@ -1,8 +1,10 @@
 import type { DoctorProfile } from "@/types/doctor";
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
+import { doctorIsOnLeave } from "./doctor-leave.ts";
+// @ts-expect-error Node's TypeScript test runner requires the explicit extension.
 import { clinicBookingMinutes, clinicBookingTimeLabels, isClinicBookingDay } from "./clinic-booking-hours.ts";
 
-export type BookingDoctor = Pick<DoctorProfile, "id" | "name" | "shortName" | "weeklySchedule" | "scheduleVerified" | "leaveStartDate" | "leaveEndDate">;
+export type BookingDoctor = Pick<DoctorProfile, "id" | "name" | "shortName" | "weeklySchedule" | "scheduleVerified" | "leaveStartDate" | "leaveEndDate" | "leavePeriods">;
 
 function timeLabel(totalMinutes: number) {
   const hour = Math.floor(totalMinutes / 60);
@@ -24,7 +26,7 @@ export function preferredSlotsForDoctor(date: string, doctor: BookingDoctor) {
   if (!isClinicBookingDay(date)) return [];
   const parsed = new Date(`${date}T12:00:00Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return [];
-  if (doctor.leaveStartDate && doctor.leaveEndDate && date >= doctor.leaveStartDate && date <= doctor.leaveEndDate) return [];
+  if (doctorIsOnLeave(doctor, date)) return [];
   if (!doctor.scheduleVerified) return clinicBookingTimeLabels();
   const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(parsed);
   const workingDay = doctor.weeklySchedule.find((item) => item.day.toLowerCase() === weekday.toLowerCase());

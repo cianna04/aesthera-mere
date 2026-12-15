@@ -44,7 +44,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       data-scroll-behavior="smooth"
       className={`${montserrat.variable} ${seasons.variable} h-full antialiased`}
     >
-      <body className="min-h-screen flex flex-col"><BookingProvider treatmentOptions={treatmentOptions} doctors={doctors.map(({ id, name, shortName, weeklySchedule, scheduleVerified, leaveStartDate, leaveEndDate }) => ({ id, name, shortName, weeklySchedule, scheduleVerified, leaveStartDate, leaveEndDate }))}><TreatmentsMenuProvider categories={treatmentNavigation}><PageTransition footer={<Footer />}>{children}</PageTransition><Suspense fallback={null}><WebsiteAssistant /></Suspense></TreatmentsMenuProvider></BookingProvider></body>
+      <body className="min-h-screen flex flex-col"><BookingProvider treatmentOptions={treatmentOptions} doctors={doctors.map(({ id, name, shortName, weeklySchedule, scheduleVerified, leaveStartDate, leaveEndDate, leavePeriods }) => ({ id, name, shortName, weeklySchedule, scheduleVerified, leaveStartDate, leaveEndDate, leavePeriods }))}><TreatmentsMenuProvider categories={treatmentNavigation}><PageTransition footer={<Footer />}>{children}</PageTransition><Suspense fallback={null}><WebsiteAssistant /></Suspense></TreatmentsMenuProvider></BookingProvider></body>
     </html>
   );
 }

@@ -1,4 +1,6 @@
 import type { DoctorProfile } from "../types/doctor";
+// @ts-expect-error Node's TypeScript test runner requires the explicit extension.
+import { doctorIsOnLeave } from "./doctor-leave.ts";
 
 export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 export type Weekday = (typeof weekdays)[number];
@@ -137,7 +139,7 @@ export function doctorAvailabilityMessage(language: AssistantAvailabilityLanguag
     const label = language === "fil" ? filipinoWeekday[day] : day;
     const clinic = clinicStatusForDay(day, clinicHours);
     if (clinic.closed) return language === "fil" ? `- **${label}:** Sarado ang clinic.` : `- **${label}:** The clinic is closed.`;
-    if (date && doctor.leaveStartDate && doctor.leaveEndDate && date >= doctor.leaveStartDate && date <= doctor.leaveEndDate)
+    if (date && doctorIsOnLeave(doctor, date))
       return language === "fil" ? `- **${label}:** Naka-list si **${doctor.name}** na naka-leave.` : `- **${label}:** **${doctor.name}** is listed as on leave.`;
     const workingDay = doctor.scheduleVerified ? doctor.weeklySchedule.find((item) => item.day.toLowerCase() === day.toLowerCase()) : undefined;
     if (workingDay?.enabled) {
@@ -176,7 +178,7 @@ export function generalDoctorAvailabilityMessage(
       ? `**${label}:** Sarado ang clinic.` : `**${label}:** The clinic is closed.`;
     const listed = doctors.filter((doctor) => doctor.scheduleVerified
       && doctor.weeklySchedule.some((item) => item.day.toLowerCase() === day.toLowerCase() && item.enabled)
-      && (!date || !(doctor.leaveStartDate && doctor.leaveEndDate && date >= doctor.leaveStartDate && date <= doctor.leaveEndDate)));
+      && (!date || !doctorIsOnLeave(doctor, date)));
     if (!listed.length) return language === "fil"
       ? `**${label}:** Wala akong ma-verify na doctor na naka-duty mula sa published schedule.`
       : `**${label}:** I can't verify a doctor on duty from the published schedule.`;

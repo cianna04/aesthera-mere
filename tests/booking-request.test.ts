@@ -47,13 +47,15 @@ test("doctor time choices follow saved weekdays, hours, and leave", () => {
     id: "doctor-1", name: "Dr. Daniel", shortName: "Dr. Dan",
     scheduleVerified: true,
     weeklySchedule: [{ day: "Monday", enabled: true, startTime: "10:00", endTime: "12:00" }],
-    leaveStartDate: null, leaveEndDate: null,
+    leaveStartDate: null, leaveEndDate: null, leavePeriods: [],
   };
   assert.deepEqual(preferredSlotsForDoctor("2026-12-14", doctor), ["11:00 AM", "11:30 AM"]);
   assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, weeklySchedule: [{ day: "Monday", enabled: true, startTime: "09:00", endTime: "10:00" }] }), []);
   assert.deepEqual(preferredSlotsForDoctor("2026-12-16", { ...doctor, weeklySchedule: [{ day: "Wednesday", enabled: true, startTime: "11:00", endTime: "20:00" }] }), []);
   assert.deepEqual(preferredSlotsForDoctor("2026-12-15", doctor), []);
   assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, leaveStartDate: "2026-12-14", leaveEndDate: "2026-12-15" }), []);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, leavePeriods: [{ startDate: "2026-12-14", endDate: "2026-12-14" }, { startDate: "2026-12-21", endDate: "2026-12-22" }] }), []);
+  assert.deepEqual(preferredSlotsForDoctor("2026-12-21", { ...doctor, leavePeriods: [{ startDate: "2026-12-14", endDate: "2026-12-14" }, { startDate: "2026-12-21", endDate: "2026-12-22" }] }), []);
   assert.deepEqual(preferredSlotsForDoctor("2026-12-14", { ...doctor, weeklySchedule: [] }), []);
   const clinicSlots = preferredSlotsForDoctor("2026-12-14", { ...doctor, scheduleVerified: false });
   assert.equal(clinicSlots[0], "11:00 AM");
@@ -63,7 +65,7 @@ test("doctor time choices follow saved weekdays, hours, and leave", () => {
 
 test("confirmed appointment hides every overlapping doctor slot, not the adjacent slot", () => {
   const doctor = { id: "doctor-1", name: "Dr. Test", shortName: "Dr. Test",
-    scheduleVerified: false, weeklySchedule: [], leaveStartDate: null, leaveEndDate: null };
+    scheduleVerified: false, weeklySchedule: [], leaveStartDate: null, leaveEndDate: null, leavePeriods: [] };
   const slots = availableDoctorSlots("2026-12-14", doctor, [
     { starts_at: "2026-12-14T03:15:00Z", ends_at: "2026-12-14T03:45:00Z" },
   ]);

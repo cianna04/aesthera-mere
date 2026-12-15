@@ -20,4 +20,5 @@ test("verified doctor hours require an enabled weekday and full interval", () =>
 test("recorded leave blocks even unverified doctor hours", () => {
   assert.equal(doctorScheduleError({ ...doctor, schedule_verified: false }, start, end), null);
   assert.equal(doctorScheduleError({ ...doctor, schedule_verified: false, leave_start_date: "2027-01-04", leave_end_date: "2027-01-04" }, start, end), "Doctor is on recorded leave");
+  assert.equal(doctorScheduleError({ ...doctor, schedule_verified: false, leave_periods: [{ startDate: "2027-01-04", endDate: "2027-01-04" }, { startDate: "2027-01-11", endDate: "2027-01-12" }] }, start, end), "Doctor is on recorded leave");
 });

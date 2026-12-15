@@ -1,9 +1,13 @@
 // @ts-expect-error Node's TypeScript test runner requires the explicit extension.
 import { scheduledDateManila, scheduledTimeManila } from "./admin-scheduling.ts";
+// @ts-expect-error Node's TypeScript test runner requires the explicit extension.
+import { doctorIsOnLeave } from "./doctor-leave.ts";
+import type { DoctorLeavePeriod } from "@/types/doctor";
 
 export type SchedulingDoctor = {
   leave_start_date: string | null;
   leave_end_date: string | null;
+  leave_periods?: DoctorLeavePeriod[] | null;
   schedule_verified: boolean;
   weekly_schedule: { day: string; enabled: boolean; startTime: string; endTime: string }[];
 };
@@ -11,7 +15,7 @@ export type SchedulingDoctor = {
 /** Return a specific reason before the database's final conflict-safe RPC. */
 export function doctorScheduleError(doctor: SchedulingDoctor, startsAt: string, endsAt: string) {
   const date = scheduledDateManila(startsAt);
-  if (doctor.leave_start_date && doctor.leave_end_date && date >= doctor.leave_start_date && date <= doctor.leave_end_date) {
+  if (doctorIsOnLeave({ leavePeriods: doctor.leave_periods, leaveStartDate: doctor.leave_start_date, leaveEndDate: doctor.leave_end_date }, date)) {
     return "Doctor is on recorded leave";
   }
   if (!doctor.schedule_verified) return null;

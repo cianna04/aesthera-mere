@@ -5,6 +5,11 @@ export interface DoctorWorkingDay {
   endTime: string;
 }
 
+export interface DoctorLeavePeriod {
+  startDate: string;
+  endDate: string;
+}
+
 export interface DoctorProfile {
   id: string;
   slug: string;
@@ -21,6 +26,7 @@ export interface DoctorProfile {
   affiliations: string[];
   leaveStartDate: string | null;
   leaveEndDate: string | null;
+  leavePeriods: DoctorLeavePeriod[];
   weeklySchedule: DoctorWorkingDay[];
   /** Only true when weeklySchedule is approved for public availability answers. */
   scheduleVerified?: boolean;

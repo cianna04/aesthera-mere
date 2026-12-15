@@ -3,6 +3,7 @@ import { recordServerAudit } from "@/lib/server-audit";
 import { parseCalendarRange } from "@/lib/admin-calendar-requests";
 import { APPOINTMENT_COLUMNS, appointmentActionWindow, canTransitionAppointment, parseAppointmentTransition, parseManilaSchedule, requiresAppointmentDoctor } from "@/lib/admin-scheduling";
 import { doctorScheduleError, type SchedulingDoctor } from "@/lib/admin-doctor-availability";
+import { missingLeavePeriodsColumn } from "@/lib/doctor-leave";
 import { getPublicBookingTreatments } from "@/lib/public-content";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
@@ -90,9 +91,14 @@ export async function POST(request: Request) {
         ? await doctorLedNames() : [])) return fail("Select a doctor for this appointment.", 400);
     }
     if (parsed.doctorId) {
-      const { data: doctor, error: doctorError } = await db.from("doctor_profiles")
-        .select("leave_start_date,leave_end_date,schedule_verified,weekly_schedule")
+      let { data: doctor, error: doctorError } = await db.from("doctor_profiles")
+        .select("leave_start_date,leave_end_date,leave_periods,schedule_verified,weekly_schedule")
         .eq("id", parsed.doctorId).eq("is_published", true).maybeSingle();
+      if (missingLeavePeriodsColumn(doctorError)) {
+        ({ data: doctor, error: doctorError } = await db.from("doctor_profiles")
+          .select("leave_start_date,leave_end_date,schedule_verified,weekly_schedule")
+          .eq("id", parsed.doctorId).eq("is_published", true).maybeSingle());
+      }
       if (doctorError) return fail("Unable to check doctor availability.", 503);
       if (!doctor) return fail("Doctor is unavailable", 409);
       const unavailable = doctorScheduleError(doctor as SchedulingDoctor, parsed.startsAt, parsed.endsAt);

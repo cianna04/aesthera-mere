@@ -2,18 +2,19 @@ import { createClient } from "@supabase/supabase-js";
 import { parseBookingRequest } from "@/lib/booking-request";
 import { availableDoctorSlots, type BookingDoctor } from "@/lib/booking-availability";
 import { isClinicBookingDay } from "@/lib/clinic-booking-hours";
+import { missingLeavePeriodsColumn } from "@/lib/doctor-leave";
 
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const error = (message: string, status: number) => Response.json({ error: message }, { status, headers });
 const submissionId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const success = (id: string, status: 200 | 201) => Response.json({ id }, { status, headers });
 
-type DoctorRow = { id: string; name: string; short_name: string; weekly_schedule: BookingDoctor["weeklySchedule"]; schedule_verified: boolean; leave_start_date: string | null; leave_end_date: string | null };
+type DoctorRow = { id: string; name: string; short_name: string; weekly_schedule: BookingDoctor["weeklySchedule"]; schedule_verified: boolean; leave_start_date: string | null; leave_end_date: string | null; leave_periods: BookingDoctor["leavePeriods"] };
 
 function asBookingDoctor(profile: DoctorRow): BookingDoctor {
   return { id: profile.id, name: profile.name, shortName: profile.short_name,
     weeklySchedule: profile.weekly_schedule, scheduleVerified: profile.schedule_verified,
-    leaveStartDate: profile.leave_start_date, leaveEndDate: profile.leave_end_date };
+    leaveStartDate: profile.leave_start_date, leaveEndDate: profile.leave_end_date, leavePeriods: profile.leave_periods ?? [] };
 }
 
 async function openDoctorSlots(date: string, doctor: BookingDoctor) {
@@ -40,9 +41,14 @@ export async function GET(request: Request) {
   if (!url || !key) return error("Doctor availability is unavailable.", 503);
   try {
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data, error: doctorError } = await db.from("doctor_profiles")
-      .select("id,name,short_name,weekly_schedule,schedule_verified,leave_start_date,leave_end_date")
+    let { data, error: doctorError } = await db.from("doctor_profiles")
+      .select("id,name,short_name,weekly_schedule,schedule_verified,leave_start_date,leave_end_date,leave_periods")
       .eq("id", doctorId).eq("is_published", true).maybeSingle();
+    if (missingLeavePeriodsColumn(doctorError)) {
+      ({ data, error: doctorError } = await db.from("doctor_profiles")
+        .select("id,name,short_name,weekly_schedule,schedule_verified,leave_start_date,leave_end_date")
+        .eq("id", doctorId).eq("is_published", true).maybeSingle());
+    }
     if (doctorError) return error("Doctor availability is unavailable.", 503);
     if (!data) return error("Doctor not found.", 404);
     const slots = await openDoctorSlots(date, asBookingDoctor(data));
@@ -95,10 +101,19 @@ export async function POST(request: Request) {
     }
     if (booking.doctor) {
       const { data: profiles, error: doctorError } = await supabase.from("doctor_profiles")
-        .select("id,name,short_name,weekly_schedule,schedule_verified,leave_start_date,leave_end_date")
+        .select("id,name,short_name,weekly_schedule,schedule_verified,leave_start_date,leave_end_date,leave_periods")
         .eq("is_published", true);
-      if (doctorError) return error("Doctor availability is temporarily unavailable. Please try again.", 503);
-      const profile = profiles?.find((item) => (item.short_name || item.name) === booking.doctor);
+      let availableProfiles: DoctorRow[] | null = profiles as DoctorRow[] | null;
+      let availabilityError = doctorError;
+      if (missingLeavePeriodsColumn(doctorError)) {
+        const fallback = await supabase.from("doctor_profiles")
+          .select("id,name,short_name,weekly_schedule,schedule_verified,leave_start_date,leave_end_date")
+          .eq("is_published", true);
+        availableProfiles = fallback.data as DoctorRow[] | null;
+        availabilityError = fallback.error;
+      }
+      if (availabilityError) return error("Doctor availability is temporarily unavailable. Please try again.", 503);
+      const profile = availableProfiles?.find((item) => (item.short_name || item.name) === booking.doctor);
       if (!profile) return error("Please choose a listed doctor.", 400);
       const slots = await openDoctorSlots(booking.date, asBookingDoctor(profile));
       if (!slots) return error("Doctor availability is temporarily unavailable. Please try again.", 503);
