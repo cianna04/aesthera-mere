@@ -181,7 +181,7 @@ export default function Navbar() {
 
       <nav
         aria-label="Main navigation"
-        className="relative z-20 mx-auto flex h-[82px] w-full max-w-[1440px] items-center justify-between gap-4 px-5 md:px-8"
+        className="relative z-20 mx-auto flex h-[82px] w-full max-w-[1440px] items-center justify-between gap-2 px-4 min-[400px]:gap-4 sm:px-5 md:px-8"
       >
 
 

@@ -183,7 +183,9 @@ export default function ScheduledAppointmentEditor({ request, appointment, appoi
         </div>
       </fieldset>}
       <div className="mt-4 flex flex-col-reverse flex-wrap gap-2 sm:flex-row sm:justify-end">
-        {!rescheduling && !confirmCancellation && (!appointment || actionWindow !== "invalid") && <details ref={actionsRef} className="group relative z-10 min-w-0 font-montserrat text-xs sm:min-w-48">
+        {!appointment && request.status === "pending" && !confirmCancellation && <button type="button" disabled={busy} onClick={() => setConfirmCancellation(true)}
+          className={`${action} border border-[#85463a]/25 text-[#85463a] hover:bg-[#fcf3ef]`}>Cancel request</button>}
+        {appointment && !rescheduling && !confirmCancellation && actionWindow !== "invalid" && <details ref={actionsRef} className="group relative z-10 min-w-0 font-montserrat text-xs sm:min-w-48">
           <summary onClick={(event) => { if (busy) event.preventDefault(); }} aria-disabled={busy} className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-full border border-[#344b38]/20 bg-white px-5 font-semibold text-[#344b38] transition-all hover:bg-[#f3f5ef] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56] group-open:rounded-t-none group-open:rounded-b-xl group-open:bg-[#fffefa] [&::-webkit-details-marker]:hidden">
             Actions <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </summary>
@@ -193,7 +195,7 @@ export default function ScheduledAppointmentEditor({ request, appointment, appoi
               <button type="button" disabled={busy} onClick={() => transition("completed")} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#344b38] hover:bg-[#eef1e9] disabled:opacity-50">Mark completed</button>
               <button type="button" disabled={busy} onClick={() => transition("no-show")} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#344b38] hover:bg-[#eef1e9] disabled:opacity-50">Mark no-show</button>
             </>}
-            {(!appointment || actionWindow === "upcoming") && <button type="button" disabled={busy} onClick={() => { actionsRef.current?.removeAttribute("open"); setConfirmCancellation(true); }} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#85463a] hover:bg-[#fcf3ef] disabled:opacity-50">{appointment ? "Cancel appointment" : "Cancel request"}</button>}
+            {actionWindow === "upcoming" && <button type="button" disabled={busy} onClick={() => { actionsRef.current?.removeAttribute("open"); setConfirmCancellation(true); }} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#85463a] hover:bg-[#fcf3ef] disabled:opacity-50">Cancel appointment</button>}
           </div>
         </details>}
         {rescheduling && <button type="button" disabled={busy} onClick={cancelReschedule} className={`${action} border border-[#344b38]/20 text-[#344b38] hover:bg-[#f3f5ef]`}>Cancel edits</button>}
