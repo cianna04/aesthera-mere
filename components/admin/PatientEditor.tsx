@@ -1,14 +1,15 @@
 "use client";
 
 import AdminDropdown from "@/components/admin/AdminDropdown";
+import styles from "./AdminNativeInput.module.css";
 
 import { useEffect, type FormEvent, type ReactNode } from "react";
 import { PATIENT_STATUSES, type PatientInput, type PatientRecord } from "@/lib/patient-records";
 
-const inputClass = "min-h-11 w-full rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3.5 font-montserrat text-[10px] text-[#354239] outline-none focus:border-[#344b38]/35 focus:ring-3 focus:ring-[#344b38]/8";
+const inputClass = "min-h-11 w-full min-w-0 max-w-full rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3.5 font-montserrat text-[10px] text-[#354239] outline-none focus:border-[#344b38]/35 focus:ring-3 focus:ring-[#344b38]/8";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="grid gap-2"><span className="font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#667068]">{label}</span>{children}</label>;
+  return <label className="grid min-w-0 grid-cols-1 gap-2"><span className="font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#667068]">{label}</span>{children}</label>;
 }
 
 export default function PatientEditor({ patient, saving, onClose, onSubmit }: {
@@ -50,7 +51,7 @@ export default function PatientEditor({ patient, saving, onClose, onSubmit }: {
           <Field label="Status"><AdminDropdown name="status" defaultValue={patient?.status ?? "New"} className={inputClass}>{PATIENT_STATUSES.map((status) => <option key={status}>{status}</option>)}</AdminDropdown></Field>
           <Field label="Phone"><input name="phone" type="tel" maxLength={32} autoComplete="tel" defaultValue={patient?.phone} placeholder="+63 9…" className={inputClass} /></Field>
           <Field label="Email"><input name="email" type="email" maxLength={254} autoComplete="email" defaultValue={patient?.email} placeholder="patient@example.com" className={inputClass} /></Field>
-          <Field label="Birthday"><input name="birthday" type="date" defaultValue={patient?.birthday ?? ""} className={inputClass} /></Field>
+          <Field label="Birthday"><input name="birthday" type="date" defaultValue={patient?.birthday ?? ""} className={`${inputClass} ${styles.nativeInput}`} /></Field>
           <Field label="Referral source"><input name="source" maxLength={80} defaultValue={patient?.source} placeholder="Website, referral, walk-in…" className={inputClass} /></Field>
           <div className="sm:col-span-2"><Field label="Clinic note"><textarea name="notes" rows={4} maxLength={2000} defaultValue={patient?.notes} className={`${inputClass} py-3`} /></Field></div>
           <div className="sm:col-span-2 flex flex-col-reverse gap-2 border-t border-[#334b39]/8 pt-4 sm:flex-row sm:justify-end">

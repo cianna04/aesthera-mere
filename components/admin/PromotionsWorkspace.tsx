@@ -1,6 +1,7 @@
 "use client";
 
 import AdminDropdown from "@/components/admin/AdminDropdown";
+import styles from "./AdminNativeInput.module.css";
 
 import AdminCloseButton from "@/components/admin/AdminCloseButton";
 
@@ -271,7 +272,7 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
                   const value = event.target.value || undefined;
                   update("validUntil", value);
                   update("validity", value ? `Valid until ${new Date(value + "T12:00:00").toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" })}.` : undefined);
-                }} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
+                }} className={`${styles.nativeInput} min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs`} /></label>
                 <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Display validity text</span><input value={form.validity ?? ""} onChange={(event) => update("validity", event.target.value || undefined)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
                 <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Terms and conditions (one per line)</span><textarea rows={3} value={lines(form.terms ?? [])} onChange={(event) => update("terms", parseLines(event.target.value))} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
               </section>

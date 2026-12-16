@@ -144,7 +144,9 @@ export default function FAQContent({ items }: { items: FAQItem[] }) {
                     key={item.id}
                     data-motion-delay={String(Math.min(index * 40, 320))}
                     className="py-1"
-                    onMouseEnter={() => setHoveredId(item.id)}
+                    onMouseEnter={() => {
+                      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) setHoveredId(item.id);
+                    }}
                     onMouseLeave={() => setHoveredId(null)}
                   >
                     <button

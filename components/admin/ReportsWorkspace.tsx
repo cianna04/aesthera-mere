@@ -353,11 +353,11 @@ export default function ReportsWorkspace() {
           <SummaryCard value={noShowCount} label="No-shows" accent />
         </section>
 
-        <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)]">
-          <article className="rounded-[24px] border border-[#334b39]/10 bg-white/80 p-5 shadow-[0_14px_38px_-30px_rgba(35,54,40,0.45)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_-28px_rgba(35,54,40,0.42)] sm:p-6">
+        <section className="mt-5 grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)]">
+          <article className="min-w-0 rounded-[24px] border border-[#334b39]/10 bg-white/80 p-5 shadow-[0_14px_38px_-30px_rgba(35,54,40,0.45)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_-28px_rgba(35,54,40,0.42)] sm:p-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
               <div><p className="font-montserrat text-[8px] font-bold uppercase tracking-[0.15em] text-[#92978f]">Bookings by</p><h2 className="font-seasons mt-2 text-[25px] leading-none text-[#2e4433]">{dimension}</h2></div>
-              <div role="group" aria-label="Choose booking breakdown" className="inline-flex w-fit rounded-full bg-[#eef0ea] p-1">
+              <div role="group" aria-label="Choose booking breakdown" className="grid min-w-0 grid-cols-2 rounded-2xl bg-[#eef0ea] p-1 sm:flex sm:w-fit sm:flex-wrap sm:rounded-full">
                 {dimensions.map((item) => <button key={item} type="button" onClick={() => { setDimension(item); setBreakdownPage(1); }} aria-pressed={dimension === item} className={`min-h-8 rounded-full px-3 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] transition-[background-color,color,box-shadow,transform] duration-200 ${dimension === item ? "bg-white text-[#3f5844] shadow-sm" : "text-[#7e857e] hover:text-[#405545]"}`}>{item}</button>)}
               </div>
             </div>

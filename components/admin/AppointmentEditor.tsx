@@ -1,6 +1,7 @@
 "use client";
 
 import AdminDropdown from "@/components/admin/AdminDropdown";
+import styles from "./AdminNativeInput.module.css";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { AppointmentRecord } from "@/types/clinic";
@@ -10,12 +11,12 @@ export type AppointmentFormRecord = Pick<
   "client" | "treatment" | "date" | "time" | "doctor" | "type" | "consultationType" | "source" | "phone" | "email" | "note"
 >;
 
-const inputClass = "min-h-11 w-full rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3.5 font-montserrat text-[10px] text-[#354239] outline-none focus:border-[#344b38]/35 focus:ring-3 focus:ring-[#344b38]/8";
+const inputClass = "min-h-11 w-full min-w-0 max-w-full rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3.5 font-montserrat text-[10px] text-[#354239] outline-none focus:border-[#344b38]/35 focus:ring-3 focus:ring-[#344b38]/8";
 const doctors = ["Dr. Raine", "Dr. Dan", "Dr. Ian", "Non-doctor"];
 const manualSources = ["Walk-in", "Phone", "Facebook", "Instagram", "Website"];
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="grid gap-2"><span className="font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#667068]">{label}</span>{children}</label>;
+  return <label className="grid min-w-0 grid-cols-1 gap-2"><span className="font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#667068]">{label}</span>{children}</label>;
 }
 
 export default function AppointmentEditor({ appointment, defaultDate, onClose, onSubmit }: {
@@ -46,8 +47,8 @@ export default function AppointmentEditor({ appointment, defaultDate, onClose, o
         <form onSubmit={onSubmit} onInput={(event) => (event.target as HTMLInputElement).setCustomValidity("")} className="mt-6 grid gap-4 sm:grid-cols-2">
           <Field label="Patient name"><input name="client" required autoFocus maxLength={160} autoComplete="name" defaultValue={appointment?.client} className={inputClass} /></Field>
           <Field label="Treatment or consultation topic"><input name="treatment" required maxLength={160} defaultValue={appointment?.treatment} className={inputClass} /></Field>
-          <Field label="Date"><input name="date" required type="date" defaultValue={appointment?.date ?? defaultDate} className={inputClass} /></Field>
-          <Field label="Time"><input name="time" required type="time" defaultValue={appointment?.time ?? "09:00"} className={inputClass} /></Field>
+          <Field label="Date"><input name="date" required type="date" defaultValue={appointment?.date ?? defaultDate} className={`${inputClass} ${styles.nativeInput}`} /></Field>
+          <Field label="Time"><input name="time" required type="time" defaultValue={appointment?.time ?? "09:00"} className={`${inputClass} ${styles.nativeInput}`} /></Field>
           <Field label="Doctor"><AdminDropdown name="doctor" defaultValue={appointment?.doctor ?? "Dr. Raine"} className={inputClass}>{legacyDoctor && <option>{legacyDoctor}</option>}{doctors.map((doctor) => <option key={doctor}>{doctor}</option>)}</AdminDropdown></Field>
           <Field label="Visit type"><AdminDropdown name="type" value={visitType} onChange={(event) => setVisitType(event.target.value as AppointmentRecord["type"])} className={inputClass}><option>Treatment</option><option>Consultation</option></AdminDropdown></Field>
           {visitType === "Consultation" && <Field label="Consultation mode"><AdminDropdown name="consultationType" defaultValue={appointment?.consultationType ?? "in-clinic"} className={inputClass}><option value="in-clinic">In clinic</option><option value="online">Online</option></AdminDropdown></Field>}
