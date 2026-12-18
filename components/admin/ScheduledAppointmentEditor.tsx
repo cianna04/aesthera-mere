@@ -1,6 +1,7 @@
 "use client";
 
 import AdminDropdown from "@/components/admin/AdminDropdown";
+import styles from "./AdminNativeInput.module.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { adminRequestHeaders } from "@/lib/admin-client-access";
 import type { WebsiteBookingRequest } from "@/lib/admin-booking-requests";
@@ -162,16 +163,16 @@ export default function ScheduledAppointmentEditor({ request, appointment, appoi
         <div className="min-w-0 rounded-xl bg-[#f8f6f0] p-3"><dt className="font-montserrat text-xs text-[#667068]">Date</dt><dd className="mt-1 font-montserrat text-sm font-semibold">{new Date(appointment.starts_at).toLocaleDateString("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" })}</dd></div>
         <div className="min-w-0 rounded-xl bg-[#f8f6f0] p-3"><dt className="font-montserrat text-xs text-[#667068]">Time</dt><dd className="mt-1 font-montserrat text-sm font-semibold">{new Date(appointment.starts_at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}</dd></div>
         <div className="min-w-0 rounded-xl bg-[#f8f6f0] p-3 sm:col-span-2"><dt className="font-montserrat text-xs text-[#667068]">Doctor</dt><dd className="mt-1 font-montserrat text-sm font-semibold">{appointment.doctor_profiles?.name ?? selectedDoctor?.name ?? "Not assigned"}</dd></div>
-      </dl> : <fieldset disabled={busy || !canSchedule} className="min-w-0">
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          <label className="grid min-w-0 gap-1 font-montserrat text-xs font-semibold">Date
+      </dl> : <fieldset disabled={busy || !canSchedule} className="w-full min-w-0">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="grid min-w-0 grid-cols-1 gap-1 font-montserrat text-xs font-semibold">Date
             <input ref={dateRef} type="date" required min={scheduledDateManila(new Date(now).toISOString())} value={date}
-              onChange={(event) => { setDate(event.target.value); setNotice(null); }} className={input} />
+              onChange={(event) => { setDate(event.target.value); setNotice(null); }} className={`${input} ${styles.nativeInput}`} />
           </label>
-          <label className="grid min-w-0 gap-1 font-montserrat text-xs font-semibold">Start time
-            <input type="time" required value={startTime} onChange={(event) => { setStartTime(event.target.value); setNotice(null); }} className={input} />
+          <label className="grid min-w-0 grid-cols-1 gap-1 font-montserrat text-xs font-semibold">Start time
+            <input type="time" required value={startTime} onChange={(event) => { setStartTime(event.target.value); setNotice(null); }} className={`${input} ${styles.nativeInput}`} />
           </label>
-          <label className="col-span-full grid min-w-0 gap-1 font-montserrat text-xs font-semibold">
+          <label className="col-span-full grid min-w-0 grid-cols-1 gap-1 font-montserrat text-xs font-semibold">
             {doctorRequired ? "Doctor (required)" : "Doctor (optional)"}
             <AdminDropdown required={doctorRequired} value={doctorId} onChange={(event) => { setDoctorId(event.target.value); setNotice(null); }} className={input}>
               <option value="">{doctorRequired ? "Select a doctor" : "No doctor assigned"}</option>
@@ -182,7 +183,9 @@ export default function ScheduledAppointmentEditor({ request, appointment, appoi
         </div>
       </fieldset>}
       <div className="mt-4 flex flex-col-reverse flex-wrap gap-2 sm:flex-row sm:justify-end">
-        {!rescheduling && !confirmCancellation && (!appointment || actionWindow !== "invalid") && <details ref={actionsRef} className="group relative z-10 min-w-48 font-montserrat text-xs">
+        {!appointment && request.status === "pending" && !confirmCancellation && <button type="button" disabled={busy} onClick={() => setConfirmCancellation(true)}
+          className={`${action} border border-[#85463a]/25 text-[#85463a] hover:bg-[#fcf3ef]`}>Cancel request</button>}
+        {appointment && !rescheduling && !confirmCancellation && actionWindow !== "invalid" && <details ref={actionsRef} className="group relative z-10 min-w-0 font-montserrat text-xs sm:min-w-48">
           <summary onClick={(event) => { if (busy) event.preventDefault(); }} aria-disabled={busy} className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-full border border-[#344b38]/20 bg-white px-5 font-semibold text-[#344b38] transition-all hover:bg-[#f3f5ef] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56] group-open:rounded-t-none group-open:rounded-b-xl group-open:bg-[#fffefa] [&::-webkit-details-marker]:hidden">
             Actions <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </summary>
@@ -192,7 +195,7 @@ export default function ScheduledAppointmentEditor({ request, appointment, appoi
               <button type="button" disabled={busy} onClick={() => transition("completed")} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#344b38] hover:bg-[#eef1e9] disabled:opacity-50">Mark completed</button>
               <button type="button" disabled={busy} onClick={() => transition("no-show")} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#344b38] hover:bg-[#eef1e9] disabled:opacity-50">Mark no-show</button>
             </>}
-            {(!appointment || actionWindow === "upcoming") && <button type="button" disabled={busy} onClick={() => { actionsRef.current?.removeAttribute("open"); setConfirmCancellation(true); }} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#85463a] hover:bg-[#fcf3ef] disabled:opacity-50">{appointment ? "Cancel appointment" : "Cancel request"}</button>}
+            {actionWindow === "upcoming" && <button type="button" disabled={busy} onClick={() => { actionsRef.current?.removeAttribute("open"); setConfirmCancellation(true); }} className="block min-h-11 w-full rounded-lg px-3 text-left font-semibold text-[#85463a] hover:bg-[#fcf3ef] disabled:opacity-50">Cancel appointment</button>}
           </div>
         </details>}
         {rescheduling && <button type="button" disabled={busy} onClick={cancelReschedule} className={`${action} border border-[#344b38]/20 text-[#344b38] hover:bg-[#f3f5ef]`}>Cancel edits</button>}

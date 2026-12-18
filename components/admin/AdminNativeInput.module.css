@@ -1,0 +1,19 @@
+/* Keep iOS date/time controls inside their container, including their padding. */
+.nativeInput {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.nativeInput::-webkit-date-and-time-value {
+  min-inline-size: 0;
+  text-align: left;
+}
+
+.nativeInput::-webkit-datetime-edit {
+  min-inline-size: 0;
+  padding: 0;
+}

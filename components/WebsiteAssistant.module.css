@@ -1,0 +1,59 @@
+.widget {
+  --assistant-gap: max(1rem, env(safe-area-inset-bottom));
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: calc(var(--assistant-viewport-bottom, 0px) + var(--assistant-gap));
+  z-index: 90;
+  width: min(400px, calc(100vw - max(1rem, env(safe-area-inset-left)) - max(1rem, env(safe-area-inset-right))));
+  pointer-events: none;
+}
+
+.panel {
+  width: 100%;
+  height: min(640px, calc(var(--assistant-viewport-height, 100dvh) - 100px));
+  margin-bottom: 0.75rem;
+  pointer-events: auto;
+}
+
+.panel > header,
+.composer,
+.chatStatus {
+  flex-shrink: 0;
+}
+
+.onboarding {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.onboarding > * {
+  flex-shrink: 0;
+}
+
+.handoff {
+  width: min(310px, calc(100% - 24px));
+  max-height: calc(100% - 86px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.launcher {
+  pointer-events: auto;
+}
+
+@media (max-width: 639px), (max-height: 500px) {
+  .panel {
+    height: min(640px, calc(var(--assistant-viewport-height, 100dvh) - 2 * var(--assistant-gap)));
+    margin-bottom: 0;
+  }
+
+  .widget[data-open="true"] .launcher {
+    display: none;
+  }
+}

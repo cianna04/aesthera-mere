@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import styles from "./AdminNativeInput.module.css";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { editableWeeklySchedule, parseDoctorAvailabilityInput } from "@/lib/doctor-availability-input";
@@ -134,8 +135,8 @@ export default function DoctorAvailabilityWorkspace({ initialDoctors }: Props) {
           <div className="mt-3 divide-y divide-[#334b39]/10 border-y border-[#334b39]/10">{workingSchedule.map((day) => <div key={day.day} className="grid items-center gap-3 py-3 sm:grid-cols-[100px_85px_1fr_1fr]">
             <span className="font-montserrat text-[11px]">{day.day}</span>
             <label className="flex items-center gap-2 font-montserrat text-[9px] text-[#80755F]"><input type="checkbox" checked={day.enabled} onChange={(event) => updateDay(day.day, { enabled: event.target.checked })} className="h-4 w-4 accent-[#4C5534]" /> Working</label>
-            <label className="flex items-center gap-2 font-montserrat text-[9px] text-[#80755F]">From <input aria-label={`${day.day} start time`} type="time" disabled={!day.enabled} value={day.startTime} onChange={(event) => updateDay(day.day, { startTime: event.target.value })} className="min-h-10 min-w-0 rounded-lg border border-[#334b39]/15 bg-white px-2 text-[11px] disabled:opacity-40" /></label>
-            <label className="flex items-center gap-2 font-montserrat text-[9px] text-[#80755F]">To <input aria-label={`${day.day} end time`} type="time" disabled={!day.enabled} value={day.endTime} onChange={(event) => updateDay(day.day, { endTime: event.target.value })} className="min-h-10 min-w-0 rounded-lg border border-[#334b39]/15 bg-white px-2 text-[11px] disabled:opacity-40" /></label>
+            <label className="flex min-w-0 items-center gap-2 font-montserrat text-[9px] text-[#80755F]">From <input aria-label={`${day.day} start time`} type="time" disabled={!day.enabled} value={day.startTime} onChange={(event) => updateDay(day.day, { startTime: event.target.value })} className={`${styles.nativeInput} min-h-10 min-w-0 rounded-lg border border-[#334b39]/15 bg-white px-2 text-[11px] disabled:opacity-40`} /></label>
+            <label className="flex min-w-0 items-center gap-2 font-montserrat text-[9px] text-[#80755F]">To <input aria-label={`${day.day} end time`} type="time" disabled={!day.enabled} value={day.endTime} onChange={(event) => updateDay(day.day, { endTime: event.target.value })} className={`${styles.nativeInput} min-h-10 min-w-0 rounded-lg border border-[#334b39]/15 bg-white px-2 text-[11px] disabled:opacity-40`} /></label>
           </div>)}</div>
           <label className="mt-4 flex items-start gap-3 rounded-xl bg-[#F5F1E7] p-4 font-montserrat text-[10px] leading-5"><input type="checkbox" checked={scheduleVerified} onChange={(event) => setScheduleVerified(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[#4C5534]" />I have verified these hours. Show doctor-specific preferred times on the public booking form.</label>
         </div>
