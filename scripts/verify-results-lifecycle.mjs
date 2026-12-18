@@ -29,10 +29,10 @@ try {
   if (created.result.photos.length !== 1) throw new Error("New result comparison is missing.");
 
   const removed = await request("DELETE", { groupId: id, photoIndex: 0 });
-  if (removed.result !== null) throw new Error("Removing the last comparison did not unpublish its group.");
-  const { data, error } = await db.from("treatment_results").select("is_published").eq("id", id).single();
-  if (error || data?.is_published !== false) throw new Error("Removed result is still published.");
-  console.log("Verified local add and removal; removal unpublished the result group.");
+  if (removed.result !== null) throw new Error("Removing the last comparison did not remove its group from the workspace.");
+  const { data, error } = await db.from("treatment_results").select("photos,is_published").eq("id", id).single();
+  if (error || data?.is_published !== false || data.photos.length !== 0) throw new Error("Removed comparison is still saved or published.");
+  console.log("Verified local add and removal; the saved comparison was removed and its group unpublished.");
 } finally {
   if (id) {
     const { error } = await db.from("treatment_results").delete().eq("id", id);

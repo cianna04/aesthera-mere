@@ -143,7 +143,7 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
         : current.filter((group) => group.id !== pendingDelete.groupId));
       if (editingId === pendingDelete.id) closeForm();
       setPendingDelete(null);
-      setNotice("Result removed from Supabase and the public gallery.");
+      setNotice("Result removed from the workspace and public gallery.");
       router.refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to remove result.");

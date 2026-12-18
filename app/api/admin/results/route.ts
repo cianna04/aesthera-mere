@@ -160,9 +160,10 @@ export async function DELETE(request: Request) {
     const photos = [...row.photos];
     photos.splice(photoIndex as number, 1);
     if (!photos.length) {
-      const { error } = await db.from("treatment_results").update({ is_published: false, updated_at: new Date().toISOString() }).eq("id", groupId);
+      // Preserve group references in archived records while removing its final comparison.
+      const { error } = await db.from("treatment_results").update({ photos, is_published: false, updated_at: new Date().toISOString() }).eq("id", groupId);
       if (error) return fail("Unable to remove the result.", 503);
-      await recordServerAudit(request, db, "result.unpublished", "result", groupId);
+      await recordServerAudit(request, db, "result.removed", "result", groupId);
       return Response.json({ result: null, removedGroupId: groupId }, { headers });
     }
     const { data, error } = await db.from("treatment_results")
