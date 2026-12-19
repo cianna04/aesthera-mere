@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: Params) {
   if (error) return new Response(null, { status: 503 });
   const imagePath = `/api/results/images/${groupId}/${file}`;
   if (!Array.isArray(row?.photos) || !row.photos.some((photo: Record<string, unknown>) =>
-    photo.before === imagePath || photo.after === imagePath)) {
+    photo.before === imagePath || photo.after === imagePath || photo.homepageBefore === imagePath || photo.homepageAfter === imagePath)) {
     return new Response(null, { status: 404 });
   }
   // Draft media stays private, but the editors who manage it must be able to preview it.

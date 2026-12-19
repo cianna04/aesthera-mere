@@ -1,4 +1,5 @@
-import type { StaticImageData } from "next/image";
+import { featuredHomeResults, type HomeResult } from "@/lib/home-results";
+export type { HomeResult } from "@/lib/home-results";
 import type { TreatmentCategory } from "@/data/treatments";
 import { getTreatmentCategories } from "@/lib/treatments";
 import type { TreatmentResult } from "@/data/results";
@@ -129,22 +130,6 @@ export async function getHomePromotions() {
   return getPromos();
 }
 
-export type HomeResult =
-  | { id: string; title: string; kind: "combined"; combined: string }
-  | { id: string; title: string; kind: "split"; before: string | StaticImageData; after: string | StaticImageData };
-
 export async function getHomeResults(): Promise<HomeResult[]> {
-  const results = await getPublicResults();
-  const bodyPeel = results.find((result) => result.id === "body-peel");
-  const juvelook = results.find((result) => result.id === "juvelook");
-  const featured: HomeResult[] = [
-    { id: "facial-contouring", title: "Facial Contouring", kind: "combined", combined: "/images/results/result1.png" },
-    { id: "botox", title: "Botox", kind: "combined", combined: "/images/results/result2.png" },
-    { id: "nose-lift", title: "Nose Lift", kind: "combined", combined: "/images/results/result3.png" },
-  ];
-  for (const result of [bodyPeel, juvelook]) {
-    const photo = result?.photos[0];
-    if (result && photo) featured.push({ id: result.id, title: result.title, kind: "split", before: photo.before, after: photo.after });
-  }
-  return featured;
+  return featuredHomeResults(await getPublicResults());
 }

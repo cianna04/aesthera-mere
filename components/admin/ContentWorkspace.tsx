@@ -2,6 +2,8 @@
 
 import AdminDropdown from "@/components/admin/AdminDropdown";
 
+import AdminModalPortal from "@/components/admin/AdminModalPortal";
+
 import AdminCloseButton from "@/components/admin/AdminCloseButton";
 
 import { useMemo, useState, type FormEvent } from "react";
@@ -146,11 +148,11 @@ export default function ContentWorkspace({ initialEntries }: Props) {
   }
 
   const formPanel = formOpen ? (
-    <section className="rounded-[22px] border border-[#4C5534]/12 bg-[#FFFEFA] p-5 shadow-[0_10px_32px_rgba(51,75,57,0.055)] sm:p-7">
+    <section role="dialog" aria-modal="true" aria-labelledby="content-form-title" className="rounded-[22px] border border-[#4C5534]/12 bg-[#FFFEFA] p-5 shadow-[0_10px_32px_rgba(51,75,57,0.055)] sm:p-7">
       <div className="flex items-start justify-between gap-4 border-b border-[#4C5534]/12 pb-4">
         <div>
           <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">{editingId ? "Edit content" : "New content"}</p>
-          <h2 className="mt-2 font-seasons text-2xl text-[#4C5534]">{editingId ? "Update website content" : "Add FAQ"}</h2>
+          <h2 id="content-form-title" className="mt-2 font-seasons text-2xl text-[#4C5534]">{editingId ? "Update website content" : "Add FAQ"}</h2>
         </div>
         <AdminCloseButton onClick={closeForm} disabled={saving} />
       </div>
@@ -296,13 +298,14 @@ export default function ContentWorkspace({ initialEntries }: Props) {
         </section>
       </div>
 
-      {formOpen && (
+      {formOpen && (<AdminModalPortal>
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }}>
-          <div className="scrollbar-hidden max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-[24px] shadow-2xl">{formPanel}</div>
+          <div className="scrollbar-hidden max-h-[calc(100dvh-3rem)] w-full max-w-[760px] overflow-y-auto rounded-[24px] shadow-2xl">{formPanel}</div>
         </div>
+      </AdminModalPortal>
       )}
 
-      {pendingDelete && (
+      {pendingDelete && (<AdminModalPortal>
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#172119]/55 px-5 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDelete(null); }}>
           <section role="alertdialog" aria-modal="true" aria-labelledby="delete-content-title" className="w-full max-w-[420px] rounded-[24px] border border-[#80755F]/20 bg-[#FFFCF3] p-6 shadow-2xl">
             <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#8A5148]">Confirm removal</p>
@@ -314,6 +317,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
             </div>
           </section>
         </div>
+      </AdminModalPortal>
       )}
 
       {notice && <div role="status" className="fixed bottom-5 right-5 z-[95] max-w-sm rounded-2xl border border-[#80755F]/15 bg-[#F7F2E8] px-5 py-4 font-montserrat text-[10px] leading-5 text-[#4F6442] shadow-xl">{notice}</div>}

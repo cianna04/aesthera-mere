@@ -41,6 +41,11 @@
 .photoPanel:last-child figcaption { color: var(--green); }
 .imageViewport { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 8px; background: #e9ece4; }
 .photo { object-fit: cover; object-position: center; }
+.combinedComparison { display: flex; flex-direction: column; gap: .5rem; aspect-ratio: 1.36; width: 100%; min-height: 0; }
+.combinedLabels { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; color: var(--muted); font-size: .8125rem; font-weight: 500; line-height: 1.5; }
+.combinedLabels span:last-child { color: var(--green); }
+.combinedViewport { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 8px; background: #e9ece4; }
+.combinedPhoto { object-fit: contain; }
 .stacked { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
 .stacked .photo { object-position: 50% 65%; }
 .moreResults { margin-top: 2.5rem; text-align: center; }
@@ -61,8 +66,10 @@
 .iconButton:hover { background: #e9eddc; }
 .iconButton:disabled { opacity: .4; cursor: default; }
 .viewerPhotoArea { flex: 1; min-height: 0; margin-block: 1.25rem; }
-.comparisonSlider { --slider-position: 50%; position: relative; width: 100%; height: 100%; min-height: 280px; overflow: hidden; border-radius: 12px; background: #edf0e7; touch-action: pan-y; }
-.sliderPhoto { object-fit: contain; object-position: center; user-select: none; }
+.sliderViewport { width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; container-type: size; }
+.comparisonSlider { --slider-position: 50%; position: relative; width: min(100cqw, calc(100cqh * var(--comparison-aspect))); aspect-ratio: var(--comparison-aspect); overflow: hidden; border-radius: 12px; background: #edf0e7; touch-action: pan-y; }
+.sliderPhoto { object-fit: cover; object-position: center; user-select: none; }
+.registeredPhoto { position: absolute; inset: 0; }
 .beforeLayer { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--slider-position)) 0 0); }
 .sliderLabel { position: absolute; top: .8rem; z-index: 2; padding: .4rem .65rem; border-radius: 999px; background: #fffefae8; color: var(--green); font-size: .72rem; font-weight: 600; box-shadow: 0 4px 14px #26351e1c; pointer-events: none; }
 .beforeLabel { left: .8rem; }
@@ -98,7 +105,6 @@
   .dialogContent { padding: 1rem; }
   .dialogHeader h2 { font-size: 1.75rem; }
   .viewerPhotoArea { margin-block: 1rem; }
-  .comparisonSlider { min-height: 240px; }
   .viewerFooter > p { font-size: .75rem; }
   .viewerControls { gap: .4rem; font-size: .75rem; }
 }

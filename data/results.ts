@@ -1,3 +1,5 @@
+import type { ResultAlignment } from "./result-alignment";
+
 const photo = (name: string) => `/images/results/photos/${name}.webp`;
 const ultraBefore = photo("ultraformer-01-before");
 const ultraAfter = photo("ultraformer-01-after");
@@ -26,6 +28,13 @@ export type ResultPhoto = {
   after: string;
   view: string;
   layout?: "stacked";
+  combined?: boolean;
+  showOnHomepage?: boolean;
+  homepageOrder?: number;
+  homepageTitle?: string;
+  homepageBefore?: string;
+  homepageAfter?: string;
+  alignment?: ResultAlignment;
 };
 export type TreatmentResult = {
   id: string;

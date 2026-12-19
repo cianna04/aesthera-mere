@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { ResultPhoto, TreatmentResult } from "@/data/results";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
 import { recordServerAudit } from "@/lib/server-audit";
+import { saveHomepageResultOrder } from "@/lib/save-homepage-result-order";
 
 const bucket = "result-images";
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
@@ -19,6 +20,9 @@ type ResultEntry = {
   view: string;
   before: string;
   after: string;
+  homepageTitle?: string;
+  homepageBefore?: string;
+  homepageAfter?: string;
 };
 
 function validEntry(value: unknown): value is ResultEntry {
@@ -27,7 +31,10 @@ function validEntry(value: unknown): value is ResultEntry {
   return typeof item.title === "string" && item.title.trim().length > 0 && item.title.length <= 180 &&
     typeof item.view === "string" && item.view.trim().length > 0 && item.view.length <= 120 &&
     typeof item.before === "string" && item.before.length > 0 &&
-    typeof item.after === "string" && item.after.length > 0;
+    typeof item.after === "string" && item.after.length > 0 &&
+    (item.homepageTitle === undefined || (typeof item.homepageTitle === "string" && item.homepageTitle.length <= 180)) &&
+    ((item.homepageBefore === undefined && item.homepageAfter === undefined) ||
+      (typeof item.homepageBefore === "string" && typeof item.homepageAfter === "string" && Boolean(item.homepageBefore) === Boolean(item.homepageAfter)));
 }
 
 function decodeImage(dataUrl: string) {
@@ -103,8 +110,23 @@ export async function POST(request: Request) {
       after: await photoUrl(entry.after, "after"),
       view: entry.view.trim(),
     };
+    if (previousPhoto?.before !== photo.before || previousPhoto?.after !== photo.after) {
+      delete photo.alignment;
+      delete photo.combined;
+    }
+    if (entry.homepageTitle !== undefined) {
+      if (entry.homepageTitle.trim()) photo.homepageTitle = entry.homepageTitle.trim();
+      else delete photo.homepageTitle;
+    }
+    if (entry.homepageBefore !== undefined && entry.homepageAfter !== undefined) {
+      if (entry.homepageBefore && entry.homepageAfter) {
+        photo.homepageBefore = await photoUrl(entry.homepageBefore, "before");
+        photo.homepageAfter = await photoUrl(entry.homepageAfter, "after");
+      } else { delete photo.homepageBefore; delete photo.homepageAfter; }
+    }
     const comparisonUnchanged = previousPhoto?.before === photo.before &&
-      previousPhoto.after === photo.after && previousPhoto.view === photo.view;
+      previousPhoto.after === photo.after && previousPhoto.view === photo.view &&
+      previousPhoto.homepageBefore === photo.homepageBefore && previousPhoto.homepageAfter === photo.homepageAfter;
     const photos = editing ? [...(previous?.photos as ResultPhoto[])] : [];
     if (editing) {
       photos[photoIndex as number] = photo;
@@ -183,8 +205,58 @@ export async function PATCH(request: Request) {
   const db = database();
   if (!db) return fail("Supabase is not configured.", 503);
   try {
-    const body = await request.json() as { id?: unknown; publish?: unknown };
-    if (typeof body.id !== "string" || !/^[a-z0-9][a-z0-9-]{1,99}$/.test(body.id) || typeof body.publish !== "boolean")
+    const body = await request.json() as { action?: unknown; order?: unknown; previousOrder?: unknown; id?: unknown; publish?: unknown; photoIndex?: unknown; showOnHomepage?: unknown; homepageOrder?: unknown };
+    if (body.action === "reorder-homepage") {
+      if (body.id !== undefined || body.publish !== undefined || body.photoIndex !== undefined || body.showOnHomepage !== undefined || body.homepageOrder !== undefined)
+        return fail("Invalid homepage order.", 400);
+      const result = await saveHomepageResultOrder(db, body.order, body.previousOrder);
+      if (result.error) return fail(result.error, result.status);
+      await recordServerAudit(request, db, "result.homepage_reordered", "result", "homepage");
+      return Response.json({ results: result.results }, { headers });
+    }
+    if (body.action !== undefined) return fail("Invalid result action.", 400);
+    if (typeof body.id !== "string" || !/^[a-z0-9][a-z0-9-]{1,99}$/.test(body.id))
+      return fail("Invalid result status.", 400);
+    if (body.showOnHomepage !== undefined || body.homepageOrder !== undefined) {
+      const changingOrder = body.homepageOrder !== undefined;
+      if (!Number.isInteger(body.photoIndex) || (body.photoIndex as number) < 0 || body.publish !== undefined ||
+          (changingOrder
+            ? body.showOnHomepage !== undefined || !Number.isSafeInteger(body.homepageOrder) || (body.homepageOrder as number) < 1
+            : typeof body.showOnHomepage !== "boolean"))
+        return fail("Invalid homepage selection.", 400);
+      const { data: row, error: readError } = await db.from("treatment_results")
+        .select("photos").eq("id", body.id).maybeSingle();
+      if (readError) return fail("Unable to load result.", 503);
+      if (!row || !Array.isArray(row.photos) || (body.photoIndex as number) >= row.photos.length)
+        return fail("Comparison not found.", 404);
+      const photos: ResultPhoto[] = [...row.photos];
+      const selected = photos[body.photoIndex as number];
+      if (changingOrder) {
+        if (!selected.showOnHomepage) return fail("Select this comparison for the homepage before arranging it.", 409);
+        photos[body.photoIndex as number] = { ...selected, homepageOrder: body.homepageOrder as number };
+      } else {
+        const photo = { ...selected, showOnHomepage: body.showOnHomepage as boolean };
+        if (body.showOnHomepage && photo.homepageOrder === undefined) {
+          const { data: rows, error: orderError } = await db.from("treatment_results").select("photos");
+          if (orderError) return fail("Unable to load homepage order.", 503);
+          const lastOrder = (rows ?? []).reduce((highest, row) => Array.isArray(row.photos)
+            ? row.photos.reduce((last: number, item: ResultPhoto) => item.showOnHomepage && Number.isSafeInteger(item.homepageOrder)
+              ? Math.max(last, item.homepageOrder!) : last, highest) : highest, 0);
+          if (lastOrder >= Number.MAX_SAFE_INTEGER) return fail("Lower the highest homepage order before adding another comparison.", 409);
+          photo.homepageOrder = lastOrder + 1;
+        }
+        photos[body.photoIndex as number] = photo;
+      }
+      const { data, error } = await db.from("treatment_results")
+        .update({ photos, updated_at: new Date().toISOString() })
+        .eq("id", body.id).eq("photos", JSON.stringify(row.photos))
+        .select("id,title,photos,source_pages,label_evidence,is_published").maybeSingle();
+      if (error) return fail("Unable to save homepage selection.", 503);
+      if (!data) return fail("This result changed. Refresh and try again.", 409);
+      await recordServerAudit(request, db, changingOrder ? "result.homepage_reordered" : body.showOnHomepage ? "result.homepage_added" : "result.homepage_removed", "result", body.id);
+      return Response.json({ result: asResult(data) }, { headers });
+    }
+    if (typeof body.publish !== "boolean" || body.photoIndex !== undefined)
       return fail("Invalid result status.", 400);
     const { data, error } = await db.from("treatment_results").update({ is_published: body.publish, updated_at: new Date().toISOString() })
       .eq("id", body.id).select("id,title,photos,source_pages,label_evidence,is_published").maybeSingle();

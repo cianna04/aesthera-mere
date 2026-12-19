@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import type { ResultPhoto, TreatmentResult } from "@/data/results";
 import styles from "./ResultsGallery.module.css";
 import photoGrade from "./ResultsPhotoGrade.module.css";
+import { resultFrameStyle } from "@/data/result-alignment";
 
 const PREVIEW_COUNT = 4;
 type ComparisonItem = { id: string; title: string; photo: ResultPhoto };
@@ -13,6 +14,18 @@ type ComparisonItem = { id: string; title: string; photo: ResultPhoto };
 function Comparison({ item, enlarged = false, eager = false }: {
   item: ComparisonItem; enlarged?: boolean; eager?: boolean;
 }) {
+  if (item.photo.combined) {
+    return (
+      <div className={`${styles.combinedComparison} ${enlarged ? styles.enlarged : ""}`} role="group" aria-label={`${item.title}, ${item.photo.view}`}>
+        <div className={styles.combinedLabels}><span>Before</span><span>After</span></div>
+        <div className={styles.combinedViewport}>
+          <Image src={item.photo.before} alt={`Before (left) and after (right) ${item.title}, ${item.photo.view}`}
+            fill sizes={enlarged ? "(max-width: 700px) 88vw, 880px" : "(max-width: 700px) 90vw, 50vw"}
+            quality={90} preload={eager} className={`${styles.combinedPhoto} ${photoGrade.photo}`} />
+        </div>
+      </div>
+    );
+  }
   const stacked = item.photo.layout === "stacked";
   const sizes = enlarged
     ? stacked ? "(max-width: 700px) 88vw, 880px" : "(max-width: 700px) 44vw, 430px"
@@ -32,34 +45,36 @@ function Comparison({ item, enlarged = false, eager = false }: {
 
 function BeforeAfterSlider({ item }: { item: ComparisonItem }) {
   const [position, setPosition] = useState(50);
+  const alignment = item.photo.alignment;
   const sliderStyle = {
     "--slider-position": `${position}%`,
+    "--comparison-aspect": alignment?.aspect ?? (item.photo.layout === "stacked" ? 2 : 3 / 4),
   } as CSSProperties;
 
   return (
-    <div
+    <div className={styles.sliderViewport}><div
       className={styles.comparisonSlider}
       style={sliderStyle}
       role="group"
       aria-label={`Interactive before and after comparison for ${item.title}`}
     >
-      <Image
+      <div className={styles.registeredPhoto} style={resultFrameStyle(alignment?.after)}><Image
         src={item.photo.after}
         alt={`After ${item.title}, ${item.photo.view}`}
         fill
         sizes="(max-width: 700px) 90vw, 880px"
         quality={90}
         className={`${styles.sliderPhoto} ${photoGrade.photo}`}
-      />
+      /></div>
       <div className={styles.beforeLayer} aria-hidden="true">
-        <Image
+        <div className={styles.registeredPhoto} style={resultFrameStyle(alignment?.before)}><Image
           src={item.photo.before}
           alt=""
           fill
           sizes="(max-width: 700px) 90vw, 880px"
           quality={90}
           className={`${styles.sliderPhoto} ${photoGrade.photo}`}
-        />
+        /></div>
       </div>
       <span className={`${styles.sliderLabel} ${styles.beforeLabel}`}>Before</span>
       <span className={`${styles.sliderLabel} ${styles.afterLabel}`}>After</span>
@@ -75,11 +90,12 @@ function BeforeAfterSlider({ item }: { item: ComparisonItem }) {
         max="100"
         value={position}
         onChange={(event) => setPosition(Number(event.target.value))}
+        onKeyDown={(event) => event.stopPropagation()}
         className={styles.sliderRange}
         aria-label={`Reveal before or after photo for ${item.title}`}
         aria-valuetext={`${position}% before photo visible`}
       />
-    </div>
+    </div></div>
   );
 }
 
@@ -115,7 +131,7 @@ function ResultViewer({ item, position, total, onClose, onPrevious, onNext }: {
           <div><h2 id="result-viewer-title">{item.title}</h2></div>
           <button type="button" autoFocus onClick={onClose} className={styles.iconButton} aria-label="Close result"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg></button>
         </div>
-        <div className={styles.viewerPhotoArea}><BeforeAfterSlider item={item} /></div>
+        <div className={styles.viewerPhotoArea}>{item.photo.combined ? <Comparison item={item} enlarged /> : <BeforeAfterSlider key={item.id} item={item} />}</div>
         <div className={styles.viewerFooter}>
           <p id="result-viewer-note">Results vary per individual.</p>
           {total > 1 && <div className={styles.viewerControls}>

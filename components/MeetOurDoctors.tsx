@@ -43,13 +43,13 @@ export default function MeetOurDoctors({ doctors }: { doctors: HomeDoctor[] }) {
         </div>
 
         {/* Doctor cards */}
-        <div className="grid gap-5 md:grid-cols-3 lg:gap-6">
+        <div className="flex flex-wrap justify-center gap-5 lg:gap-6">
           {doctors.map((doctor) => (
             <article
               key={doctor.id}
               data-motion="card"
               data-motion-delay={String(120 + doctors.indexOf(doctor) * 110)}
-              className="doctor-card group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#4C5534]/10 bg-[#4C5534] shadow-[0_8px_28px_rgba(76,85,52,0.09)] transition-shadow duration-500 hover:shadow-[0_18px_40px_rgba(76,85,52,0.17)]"
+              className="doctor-card group flex w-full flex-col overflow-hidden rounded-[20px] border border-[#4C5534]/10 bg-[#4C5534] shadow-[0_8px_28px_rgba(76,85,52,0.09)] transition-shadow duration-500 hover:shadow-[0_18px_40px_rgba(76,85,52,0.17)] md:w-[calc((100%-2.5rem)/3)] lg:w-[calc((100%-3rem)/3)]"
             >
               {/* Doctor image */}
               <div data-motion="image" className="relative aspect-[4/3.8] overflow-hidden bg-[#FFFCF3]">

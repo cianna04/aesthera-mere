@@ -2,6 +2,8 @@
 
 import AdminDropdown from "@/components/admin/AdminDropdown";
 
+import AdminModalPortal from "@/components/admin/AdminModalPortal";
+
 import AdminCloseButton from "@/components/admin/AdminCloseButton";
 
 import { useMemo, useState, type FormEvent } from "react";
@@ -115,7 +117,7 @@ export default function TestimonialsWorkspace({ initialTestimonials }: { initial
         </article>)}</div> : <p className="rounded-[22px] border border-dashed border-[#80755F]/25 bg-[#F8F4EB] px-6 py-16 text-center font-seasons text-2xl">No testimonials found</p>}
     </div>
 
-    {formOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }}><section role="dialog" aria-modal="true" aria-labelledby="testimonial-form-title" className="scrollbar-hidden max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-[24px] bg-[#FFFEFA] p-5 shadow-2xl sm:p-7">
+    {formOpen && <AdminModalPortal><div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }}><section role="dialog" aria-modal="true" aria-labelledby="testimonial-form-title" className="scrollbar-hidden max-h-[calc(100dvh-3rem)] w-full max-w-[760px] overflow-y-auto rounded-[24px] bg-[#FFFEFA] p-5 shadow-2xl sm:p-7">
       <div className="flex justify-between gap-4 border-b border-[#4C5534]/12 pb-4"><h2 id="testimonial-form-title" className="font-seasons text-2xl">{editingId ? "Edit testimonial" : "Add testimonial"}</h2><AdminCloseButton disabled={saving} onClick={closeForm} /></div>
       {notice && <p role="alert" className="mt-4 rounded-xl bg-[#f7e9e5] px-4 py-3 font-montserrat text-xs text-[#8d4a40]">{notice}</p>}
       <form onSubmit={save} className="mt-6 grid gap-4 md:grid-cols-2">
@@ -126,9 +128,9 @@ export default function TestimonialsWorkspace({ initialTestimonials }: { initial
         <label className="flex min-h-11 items-center gap-3 rounded-xl border border-[#4C5534]/15 bg-[#F8F4EB] px-4"><input type="checkbox" checked={form.isFeatured} onChange={(event) => update("isFeatured", event.target.checked)} className="h-4 w-4 accent-[#4C5534]" /><span className="font-montserrat text-[10px] font-semibold">Show in featured review card</span></label>
         <div className="flex justify-end border-t border-[#4C5534]/12 pt-4 md:col-span-2"><button type="submit" disabled={saving} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[10px] font-semibold uppercase text-white disabled:opacity-50">{saving ? "Saving…" : editingId ? "Save changes" : "Add testimonial"}</button></div>
       </form>
-    </section></div>}
+    </section></div></AdminModalPortal>}
 
-    {pendingDelete && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#172119]/55 px-5 py-8 backdrop-blur-sm" role="presentation"><section role="alertdialog" aria-modal="true" aria-labelledby="delete-testimonial-title" className="w-full max-w-[420px] rounded-[24px] bg-[#FFFCF3] p-6 shadow-2xl"><h2 id="delete-testimonial-title" className="font-seasons text-2xl">Delete this testimonial?</h2><p className="mt-3 font-montserrat text-xs leading-6 text-[#80755F]">This removes {pendingDelete.name} from the homepage and admin list.</p>{notice && <p role="alert" className="mt-4 font-montserrat text-xs text-[#8A5148]">{notice}</p>}<div className="mt-6 flex justify-end gap-2"><button type="button" disabled={saving} onClick={() => setPendingDelete(null)} className={secondaryButton}>Cancel</button><button type="button" disabled={saving} onClick={remove} className="min-h-10 rounded-full bg-[#8A5148] px-5 font-montserrat text-[9px] font-semibold uppercase text-white disabled:opacity-50">{saving ? "Deleting…" : "Delete"}</button></div></section></div>}
+    {pendingDelete && <AdminModalPortal><div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#172119]/55 px-5 py-8 backdrop-blur-sm" role="presentation"><section role="alertdialog" aria-modal="true" aria-labelledby="delete-testimonial-title" className="w-full max-w-[420px] rounded-[24px] bg-[#FFFCF3] p-6 shadow-2xl"><h2 id="delete-testimonial-title" className="font-seasons text-2xl">Delete this testimonial?</h2><p className="mt-3 font-montserrat text-xs leading-6 text-[#80755F]">This removes {pendingDelete.name} from the homepage and admin list.</p>{notice && <p role="alert" className="mt-4 font-montserrat text-xs text-[#8A5148]">{notice}</p>}<div className="mt-6 flex justify-end gap-2"><button type="button" disabled={saving} onClick={() => setPendingDelete(null)} className={secondaryButton}>Cancel</button><button type="button" disabled={saving} onClick={remove} className="min-h-10 rounded-full bg-[#8A5148] px-5 font-montserrat text-[9px] font-semibold uppercase text-white disabled:opacity-50">{saving ? "Deleting…" : "Delete"}</button></div></section></div></AdminModalPortal>}
     {notice && !formOpen && !pendingDelete && <div role="status" className="fixed bottom-5 right-5 z-[95] max-w-sm rounded-2xl border border-[#80755F]/15 bg-[#F7F2E8] px-5 py-4 font-montserrat text-[10px] text-[#4F6442] shadow-xl">{notice}</div>}
   </main>;
 }

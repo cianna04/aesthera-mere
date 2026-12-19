@@ -1,0 +1,4 @@
+-- Original comparison images are stored in the private result-images bucket under hifu/.
+insert into public.treatment_results (id, title, photos, source_pages, label_evidence, sort_order, is_published)
+values ('hifu', 'HIFU', '[{"before":"/api/results/images/hifu/hifu-jawline.jpg","after":"/api/results/images/hifu/hifu-jawline.jpg","view":"Jawline side profile","combined":true},{"before":"/api/results/images/hifu/hifu-abdomen-left.jpg","after":"/api/results/images/hifu/hifu-abdomen-left.jpg","view":"Abdomen left side","combined":true},{"before":"/api/results/images/hifu/hifu-abdomen-right.jpg","after":"/api/results/images/hifu/hifu-abdomen-right.jpg","view":"Abdomen right side","combined":true}]'::jsonb, '{}', 'Treatment identified as HIFU by the project owner with the supplied comparisons.', 80, true)
+on conflict (id) do nothing;

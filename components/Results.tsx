@@ -2,11 +2,10 @@
 "use client";
 
 import { useCallback, useState, useEffect } from "react";
-import Image from "next/image";
+import HomepageResultCard from "@/components/HomepageResultCard";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import type { HomeResult } from "@/lib/public-content";
-import photoGrade from "./ResultsPhotoGrade.module.css";
 
 export default function Results({ results }: { results: HomeResult[] }) {
   const resultCount = results.length;
@@ -128,47 +127,7 @@ export default function Results({ results }: { results: HomeResult[] }) {
                 flexBasis: `calc((100% - ${(visible - 1) * 1.25}rem) / ${visible})`,
               }}
             >
-              <div data-motion="image" className="overflow-hidden rounded-2xl border border-[#80755F]/50 p-[5px]">
-                <div className="relative aspect-[15/8] overflow-hidden rounded-xl bg-white">
-                  {result.kind === "combined" ? (
-                    <Image
-                      src={result.combined}
-                      alt={`${result.title} before and after results`}
-                      fill
-                      quality={90}
-                      sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"
-                      className={`object-contain ${photoGrade.photo}`}
-                    />
-                  ) : (
-                    <div className="grid h-full grid-cols-2">
-                      <div className="relative overflow-hidden border-r border-[#80755F]/25">
-                        <Image src={result.before} alt={`Before ${result.title}`} fill quality={90} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw" className={`object-cover ${photoGrade.photo}`} />
-                      </div>
-                      <div className="relative overflow-hidden">
-                        <Image src={result.after} alt={`After ${result.title}`} fill quality={90} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw" className={`object-cover ${photoGrade.photo}`} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Labels */}
-              <div className="mt-3 grid grid-cols-2 text-center">
-                <span className="font-montserrat text-[10px] tracking-[0.15em] text-[#80755F]">
-                  BEFORE
-                </span>
-                <span className="font-montserrat text-[10px] tracking-[0.15em] text-[#80755F]">
-                  AFTER
-                </span>
-              </div>
-
-              {/* Treatment name */}
-              <h3
-                className="mt-4 text-center text-[22px] text-[#4C5534]"
-                style={{ fontFamily: "The Seasons, Georgia, serif" }}
-              >
-                {result.title}
-              </h3>
+              <HomepageResultCard result={result} />
             </article>
           ))}
           </div>

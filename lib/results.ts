@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { io } from "next/cache";
 import type { ResultPhoto, TreatmentResult } from "@/data/results";
+import { isResultAlignment } from "@/data/result-alignment";
 
 type ResultRow = {
   id: string;
@@ -17,7 +18,14 @@ function isResultPhoto(value: unknown): value is ResultPhoto {
   const photo = value as Record<string, unknown>;
   return typeof photo.before === "string" && typeof photo.after === "string" &&
     typeof photo.view === "string" &&
-    (photo.layout === undefined || photo.layout === "stacked");
+    (photo.layout === undefined || photo.layout === "stacked") &&
+    (photo.combined === undefined || typeof photo.combined === "boolean") &&
+    (photo.showOnHomepage === undefined || typeof photo.showOnHomepage === "boolean") &&
+    (photo.homepageOrder === undefined || (Number.isSafeInteger(photo.homepageOrder) && (photo.homepageOrder as number) > 0)) &&
+    (photo.homepageTitle === undefined || (typeof photo.homepageTitle === "string" && photo.homepageTitle.length <= 180)) &&
+    ((photo.homepageBefore === undefined && photo.homepageAfter === undefined) ||
+      (typeof photo.homepageBefore === "string" && photo.homepageBefore.length > 0 && typeof photo.homepageAfter === "string" && photo.homepageAfter.length > 0)) &&
+    (photo.alignment === undefined || isResultAlignment(photo.alignment));
 }
 
 export async function getTreatmentResults(includeDrafts = false): Promise<TreatmentResult[]> {
