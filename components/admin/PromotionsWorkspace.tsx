@@ -1,14 +1,13 @@
 "use client";
 
 import AdminDropdown from "@/components/admin/AdminDropdown";
-import styles from "./AdminNativeInput.module.css";
+import PromotionEditor, { type PromotionSaveIntent } from "./PromotionEditor";
 
-import AdminCloseButton from "@/components/admin/AdminCloseButton";
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import type { PromoCard, PromoCategory, PromoCampaignSettings } from "@/types/promo";
+import { useEffect, useMemo, useState } from "react";
+import type { PromoCard, PromoCampaignSettings } from "@/types/promo";
 import PromoCampaignHero from "@/components/promos/PromoCampaignHero";
 import PromotionPackagesEditor from "@/components/admin/PromotionPackagesEditor";
 import type { MenuCategory } from "@/app/promos/holidayMenu";
@@ -21,20 +20,8 @@ const blank: PromoForm = {
   promoPrice: undefined, promoPriceLabel: "", regularPrice: undefined, regularPriceLabel: "",
   savings: "", description: "", recommendedFor: [], inclusions: [], image: "",
   bonusText: "", complimentaryServices: [], validity: "", validUntil: "", terms: [], sessions: "",
-  publishedAt: new Date(0).toISOString(), isActive: true,
+  publishedAt: new Date(0).toISOString(), isActive: true, pricing: { mode: "fixed" },
 };
-
-const categories: { value: Exclude<PromoCategory, "all">; label: string }[] = [
-  { value: "launch", label: "Launch Offers" },
-  { value: "facials", label: "Facials & Skin" },
-  { value: "laser", label: "Laser Treatments" },
-  { value: "wellness", label: "Wellness" },
-  { value: "injectables", label: "Injectables" },
-  { value: "contour", label: "Lifting & Contouring" },
-];
-
-const lines = (value: string[]) => (value ?? []).join("\n");
-const parseLines = (value: string) => value.split("\n").map((item) => item.trim()).filter(Boolean);
 
 function isExpired(promo: PromoCard, todayDate: string | null) {
   return Boolean(todayDate && promo.validUntil && promo.validUntil < todayDate);
@@ -51,11 +38,10 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
   const [campaign, setCampaign] = useState(initialCampaign);
   const [todayDate, setTodayDate] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<"all" | "active" | "inactive" | "expired">("all");
+  const [status, setStatus] = useState<"all" | "active" | "inactive" | "expired" | "draft">("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<PromoForm>(blank);
-  const [imagePreview, setImagePreview] = useState("");
   const [notice, setNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PromoCard | null>(null);
 
@@ -67,8 +53,8 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
     const term = query.trim().toLowerCase();
     return promos.filter((promo) => {
       const matchesText = !term || [promo.title, promo.subtitle, promo.categoryLabel].some((value) => value.toLowerCase().includes(term));
-      const current = !isExpired(promo, todayDate) && promo.isActive !== false;
-      const matchesStatus = status === "all" || (status === "active" ? current : status === "expired" ? isExpired(promo, todayDate) : promo.isActive === false && !isExpired(promo, todayDate));
+      const current = promo.publicationStatus !== "draft" && !isExpired(promo, todayDate) && promo.isActive !== false;
+      const matchesStatus = status === "all" || (status === "draft" ? promo.publicationStatus === "draft" : promo.publicationStatus !== "draft" && (status === "active" ? current : status === "expired" ? isExpired(promo, todayDate) : promo.isActive === false && !isExpired(promo, todayDate)));
       return matchesText && matchesStatus;
     });
   }, [promos, query, status, todayDate]);
@@ -76,7 +62,6 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
   function openNew() {
     setEditingId(null);
     setForm({ ...blank, publishedAt: new Date().toISOString() });
-    setImagePreview("");
     setNotice("");
     setFormOpen(true);
   }
@@ -85,37 +70,14 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
     setFormOpen(false);
     setEditingId(null);
     setForm(blank);
-    setImagePreview("");
   }
 
   function edit(promo: PromoCard) {
     const { id, ...values } = promo;
     setEditingId(id);
     setForm({ ...values, recommendedFor: values.recommendedFor ?? [], inclusions: values.inclusions ?? [], terms: values.terms ?? [] });
-    setImagePreview(promo.image);
     setNotice("");
     setFormOpen(true);
-  }
-
-  function update<K extends keyof PromoForm>(key: K, value: PromoForm[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
-
-  function handleImage(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setNotice("Please select a valid image file.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const src = typeof reader.result === "string" ? reader.result : "";
-      setImagePreview(src);
-      update("image", src);
-      setNotice("Promotion image selected.");
-    };
-    reader.readAsDataURL(file);
   }
 
   async function persistPromo(promo: PromoCard): Promise<PromoCard> {
@@ -129,24 +91,15 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
     return result.promo as PromoCard;
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!form.title.trim() || !form.categoryLabel.trim() || !form.badge.trim() || !form.image.trim()) {
-      setNotice("Title, category label, badge and image are required.");
-      return;
-    }
-    if (form.validUntil && !/^\d{4}-\d{2}-\d{2}$/.test(form.validUntil)) {
-      setNotice("Please enter a valid offer end date.");
-      return;
-    }
+  async function save(values: PromoForm, intent: PromotionSaveIntent) {
     setSaving(true);
     try {
-      const saved = await persistPromo({ ...form, id: editingId ?? `promo-${Date.now()}` });
+      const saved = await persistPromo({ ...values, id: editingId ?? `promo-${Date.now()}`, publicationStatus: intent, isActive: intent === "published", publishedAt: intent === "published" && (!editingId || form.publicationStatus === "draft") ? new Date().toISOString() : values.publishedAt });
       setPromos((current) => editingId
         ? current.map((item) => item.id === editingId ? saved : item)
         : [...current, saved]);
       closeForm();
-      setNotice("Promotion saved to Supabase. Reload the public page to see the change.");
+      setNotice(intent === "draft" ? "Draft saved. This promotion is not visible to clients." : "Promotion published. Reload the public page to see the change.");
       router.refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to save promotion.");
@@ -213,79 +166,11 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
     }
   }
 
-  const activeCount = promos.filter((promo) => !isExpired(promo, todayDate) && promo.isActive !== false).length;
-  const inactiveCount = promos.filter((promo) => promo.isActive === false && !isExpired(promo, todayDate)).length;
-  const expiredCount = promos.filter((promo) => isExpired(promo, todayDate)).length;
+  const activeCount = promos.filter((promo) => promo.publicationStatus !== "draft" && !isExpired(promo, todayDate) && promo.isActive !== false).length;
+  const inactiveCount = promos.filter((promo) => promo.publicationStatus !== "draft" && promo.isActive === false && !isExpired(promo, todayDate)).length;
+  const expiredCount = promos.filter((promo) => promo.publicationStatus !== "draft" && isExpired(promo, todayDate)).length;
 
-  const promotionForm = formOpen ? (
-          <section className="promo-form-reveal rounded-[22px] border border-[#80755F]/20 bg-[#F7F1E6] p-5 shadow-[0_10px_32px_rgba(51,75,57,0.055)] sm:p-7">
-            <div className="flex items-start justify-between gap-3"><div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">{editingId ? "Edit promotion" : "New promotion"}</p><h2 className="font-seasons mt-2 text-2xl">{editingId ? "Update promotion details" : "Add a promotion"}</h2></div><AdminCloseButton onClick={closeForm} /></div>
-            <form onSubmit={save} className="mt-6 space-y-6">
-              <section className="space-y-4">
-                <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">Offer details</h3>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Promotion title *</span><input required value={form.title} onChange={(event) => update("title", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
-                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Category</span><AdminDropdown value={form.category} onChange={(event) => update("category", event.target.value as PromoForm["category"])} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs">{categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</AdminDropdown></label>
-                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Category label *</span><input required value={form.categoryLabel} onChange={(event) => update("categoryLabel", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
-                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Card badge *</span><input required value={form.badge} onChange={(event) => update("badge", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
-                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Subtitle</span><input value={form.subtitle} onChange={(event) => update("subtitle", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
-                </div>
-              </section>
-
-              <section className="space-y-4 border-t border-[#80755F]/15 pt-6">
-                <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">Pricing & savings</h3>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="rounded-2xl bg-[#F5F1E7] p-4">
-                    <p className="mb-3 font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Promotional price</p>
-                    <div className="grid gap-3">
-                      <label><span className="mb-1.5 block font-montserrat text-[9px] text-[#80755F]">Numeric amount</span><input type="number" min="0" step="0.01" value={form.promoPrice ?? ""} onChange={(event) => update("promoPrice", event.target.value === "" ? undefined : Number(event.target.value))} className="min-h-10 w-full rounded-lg border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
-                      <label><span className="mb-1.5 block font-montserrat text-[9px] text-[#80755F]">Display label (optional)</span><input value={form.promoPriceLabel ?? ""} onChange={(event) => update("promoPriceLabel", event.target.value || undefined)} className="min-h-10 w-full rounded-lg border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" placeholder="e.g. From ₱150 / unit" /></label>
-                    </div>
-                  </div>
-                  <div className="rounded-2xl bg-[#F5F1E7] p-4">
-                    <p className="mb-3 font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Regular price</p>
-                    <div className="grid gap-3">
-                      <label><span className="mb-1.5 block font-montserrat text-[9px] text-[#80755F]">Numeric amount</span><input type="number" min="0" step="0.01" value={form.regularPrice ?? ""} onChange={(event) => update("regularPrice", event.target.value === "" ? undefined : Number(event.target.value))} className="min-h-10 w-full rounded-lg border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
-                      <label><span className="mb-1.5 block font-montserrat text-[9px] text-[#80755F]">Display label (optional)</span><input value={form.regularPriceLabel ?? ""} onChange={(event) => update("regularPriceLabel", event.target.value || undefined)} className="min-h-10 w-full rounded-lg border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" placeholder="e.g. ₱250–₱450 / unit" /></label>
-                    </div>
-                  </div>
-                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Discount label</span><input value={form.discountLabel ?? ""} onChange={(event) => update("discountLabel", event.target.value || undefined)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" placeholder="e.g. UP TO 40% OFF" /></label>
-                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Savings text</span><input value={form.savings ?? ""} onChange={(event) => update("savings", event.target.value || undefined)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" placeholder="e.g. Save ₱17,010" /></label>
-                </div>
-              </section>
-
-              <section className="space-y-4 border-t border-[#80755F]/15 pt-6">
-                <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">Offer information</h3>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Description</span><textarea rows={3} value={form.description} onChange={(event) => update("description", event.target.value)} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
-                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Package / sessions</span><input value={form.sessions ?? ""} onChange={(event) => update("sessions", event.target.value || undefined)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
-                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Bonus / free inclusions summary</span><input value={form.bonusText ?? ""} onChange={(event) => update("bonusText", event.target.value || undefined)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
-                  <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Complimentary services (one per line; name | regular value)</span><textarea rows={3} value={(form.complimentaryServices ?? []).map((service) => `${service.name}${service.regularValue ? ` | ${service.regularValue}` : ""}`).join("\n")} onChange={(event) => update("complimentaryServices", parseLines(event.target.value).map((line) => { const [name, ...value] = line.split("|"); return { name: name.trim(), regularValue: value.join("|").trim() || undefined }; }))} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
-                  <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Recommended for (one per line)</span><textarea rows={3} value={lines(form.recommendedFor ?? [])} onChange={(event) => update("recommendedFor", parseLines(event.target.value))} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
-                  <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Inclusions (one per line)</span><textarea required rows={4} value={lines(form.inclusions)} onChange={(event) => update("inclusions", parseLines(event.target.value))} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
-                </div>
-              </section>
-
-<section className="space-y-4 border-t border-[#80755F]/15 pt-6">
-                <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">Validity & conditions</h3>
-                <label className="block max-w-md"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Valid until</span><input type="date" value={form.validUntil ?? ""} onChange={(event) => {
-                  const value = event.target.value || undefined;
-                  update("validUntil", value);
-                  update("validity", value ? `Valid until ${new Date(value + "T12:00:00").toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" })}.` : undefined);
-                }} className={`${styles.nativeInput} min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs`} /></label>
-                <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Display validity text</span><input value={form.validity ?? ""} onChange={(event) => update("validity", event.target.value || undefined)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
-                <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Terms and conditions (one per line)</span><textarea rows={3} value={lines(form.terms ?? [])} onChange={(event) => update("terms", parseLines(event.target.value))} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
-              </section>
-
-              <section className="space-y-4 border-t border-[#80755F]/15 pt-6">
-                <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">Promotion image</h3>
-                <div className="rounded-2xl border border-dashed border-[#80755F]/25 bg-[#F5F1E7] p-4">{imagePreview && <div className="relative mt-1 h-36 w-36 overflow-hidden rounded-xl">{imagePreview.startsWith("/") ? <Image src={imagePreview} alt="Promotion preview" fill sizes="144px" className="object-cover" /> : <Image src={imagePreview} alt="Promotion preview" fill sizes="144px" className="object-cover" unoptimized />}</div>}<input type="file" accept="image/*" onChange={handleImage} className="mt-3 block w-full font-montserrat text-[10px] text-[#80755F] file:mr-3 file:rounded-full file:border-0 file:bg-[#4C5534] file:px-4 file:py-2 file:font-montserrat file:text-[9px] file:font-semibold file:text-white" /></div>
-              </section>
-
-              <div className="flex justify-end border-t border-[#80755F]/15 pt-5"><button type="submit" disabled={saving} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white disabled:opacity-50">{saving ? "Saving…" : editingId ? "Save changes" : "Add promotion"}</button></div>
-            </form>
-          </section>
-  ) : null;
+  const promotionForm = formOpen ? <PromotionEditor key={editingId ?? "new"} initial={form} editing={Boolean(editingId)} saving={saving} onSave={save} onCancel={closeForm} /> : null;
 
   return (
     <>
@@ -331,6 +216,7 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
               <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
+              <option value="draft">Drafts ({promos.filter((promo) => promo.publicationStatus === "draft").length})</option>
               <option value="expired">Expired</option>
             </AdminDropdown>
           </div>
@@ -339,10 +225,11 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
 
         {formOpen && !editingId && promotionForm && <div className="mt-5">{promotionForm}</div>}
 
-        <div className="mt-5 overflow-hidden rounded-[20px] border border-[#80755F]/15 bg-[#F2EBDD]">
+        <div className="mt-5 rounded-[20px] border border-[#80755F]/15 bg-[#F2EBDD]">
           {visible.length ? visible.map((promo) => {
             const expired = isExpired(promo, todayDate);
-            const active = !expired && promo.isActive !== false;
+            const draft = promo.publicationStatus === "draft";
+            const active = !draft && !expired && promo.isActive !== false;
             const price = promo.promoPriceLabel || (typeof promo.promoPrice === "number" ? new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 }).format(promo.promoPrice) : "Price upon inquiry");
             return (
               <div key={promo.id} className="border-b border-[#80755F]/15 last:border-b-0">
@@ -352,7 +239,7 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={`rounded-full px-2.5 py-1 font-montserrat text-[8px] font-bold uppercase tracking-wide ${expired ? "bg-[#F1EEE6] text-[#80755F]" : active ? "bg-[#E8EEE3] text-[#4F6442]" : "bg-[#F5EDE7] text-[#8A6653]"}`}>{expired ? "Expired" : active ? "Active" : "Inactive"}</span>
+                    <span className={`rounded-full px-2.5 py-1 font-montserrat text-[8px] font-bold uppercase tracking-wide ${expired ? "bg-[#F1EEE6] text-[#80755F]" : active ? "bg-[#E8EEE3] text-[#4F6442]" : "bg-[#F5EDE7] text-[#8A6653]"}`}>{draft ? "Draft" : expired ? "Expired" : active ? "Active" : "Inactive"}</span>
                     <span className="font-montserrat text-[8px] font-semibold uppercase tracking-wide text-[#80755F]">{promo.categoryLabel}</span>
                     {promo.badge && <span className="rounded-full bg-[#F5F1E7] px-2.5 py-1 font-montserrat text-[8px] font-semibold text-[#80755F]">{promo.badge}</span>}
                   </div>
@@ -366,7 +253,7 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                   <button type="button" onClick={() => edit(promo)} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] hover:bg-[#F5F1E7]">Edit details</button>
-                  <button type="button" onClick={() => toggleActive(promo)} disabled={expired || saving} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] hover:bg-[#F5F1E7] disabled:cursor-not-allowed disabled:opacity-40">{promo.isActive === false ? "Activate" : "Deactivate"}</button>
+                  <button type="button" onClick={() => toggleActive(promo)} disabled={draft || expired || saving} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] hover:bg-[#F5F1E7] disabled:cursor-not-allowed disabled:opacity-40">{draft ? "Draft" : promo.isActive === false ? "Activate" : "Deactivate"}</button>
                   <button type="button" onClick={() => setPendingDelete(promo)} disabled={saving} className="min-h-9 rounded-full border border-[#8A5148]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#8A5148] hover:bg-[#FBF0ED] disabled:opacity-40">Remove</button>
                 </div>
               </article>

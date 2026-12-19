@@ -44,6 +44,9 @@ export interface PromoCard {
   sessions?: string;
   publishedAt?: string;
   isActive?: boolean;
+  /** Editor metadata stored in the existing promotion content JSON. */
+  publicationStatus?: "draft" | "published";
+  pricing?: { mode: "fixed" | "starting" | "range" | "inquiry"; maxPrice?: number };
 }
 
 export interface PromoCampaignSettings {

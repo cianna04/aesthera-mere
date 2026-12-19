@@ -189,7 +189,16 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
                       className="col-start-1 row-start-1 flex flex-col justify-between motion-reduce:!transition-none"
                       style={reviewMotionStyle(offset, supportingIndex, supportingTestimonials.length, "y", cardIndex + 1)}
                     >
-                      <p className="font-montserrat text-[12px] leading-[1.75] text-[#4C5534]">“{testimonial.quote}”</p>
+                      <div>
+                        {typeof testimonial.rating === "number" && (
+                          <div className="mb-3 flex gap-1 text-[#80755F]" aria-label={`${testimonial.rating} out of 5 stars`}>
+                            {Array.from({ length: 5 }, (_, i) => (
+                              <StarIcon key={i} filled={i < (testimonial.rating ?? 0)} className="h-4 w-4" />
+                            ))}
+                          </div>
+                        )}
+                        <p className="font-montserrat text-[12px] leading-[1.75] text-[#4C5534]">“{testimonial.quote}”</p>
+                      </div>
 
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                         <span className="font-montserrat text-[11px] font-medium text-[#80755F]">{testimonial.name}</span>

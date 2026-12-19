@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import BookingTrigger from "@/components/BookingTrigger";
 import { CalendarIcon, ChevronRightIcon } from "@/components/Icons";
+import { inferPromotionPriceMode, promotionPriceSummary } from "@/lib/promotion-form";
 import type { PromoCard } from "@/types/promo";
 import type { MenuCategory } from "./holidayMenu";
 import TreatmentPackages from "./TreatmentPackages";
@@ -33,7 +34,8 @@ interface PromosListProps {
 const pesoFormatter = new Intl.NumberFormat("en-PH", {
   style: "currency",
   currency: "PHP",
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
 function formatPrice(value: number): string {
@@ -71,9 +73,11 @@ function CampaignBadge({ label }: { label: string }) {
 export function PromoModal({
   card,
   onClose,
+  embedded = false,
 }: {
   card: PromoCard;
   onClose: () => void;
+  embedded?: boolean;
 }) {
   const panelRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -128,7 +132,7 @@ export function PromoModal({
   }
 
   useEffect(() => {
-    if (!portalRoot) return;
+    if (embedded || !portalRoot) return;
     const previousFocus = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     panelRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
@@ -163,11 +167,11 @@ export function PromoModal({
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus();
     };
-  }, [requestClose, portalRoot]);
+  }, [requestClose, portalRoot, embedded]);
 
   const promoLabel = getPromoPriceLabel(card);
   const regularLabel = getRegularPriceLabel(card);
-  const fixedPrices = typeof card.promoPrice === "number" &&
+  const fixedPrices = promotionPriceSummary(card).savings > 0 && typeof card.promoPrice === "number" &&
     typeof card.regularPrice === "number" &&
     Number.isFinite(card.promoPrice) && Number.isFinite(card.regularPrice) &&
     card.promoPrice >= 0 && card.regularPrice > card.promoPrice &&
@@ -181,38 +185,38 @@ export function PromoModal({
   const discount = fixedPrices
     ? `${Math.round((1 - card.promoPrice! / card.regularPrice!) * 100)}% OFF`
     : card.discountLabel;
-  const complimentary = card.complimentaryServices ?? card.inclusions
+  const complimentary = card.complimentaryServices?.length ? card.complimentaryServices : card.inclusions
     .filter(item => /\b(free|complimentary)\b/i.test(item))
     .map(name => ({ name: name.replace(/^\+\s*/, ""), regularValue: undefined }));
   const inclusions = card.inclusions.filter(item => !/\b(free|complimentary)\b/i.test(item));
   const bonusIsFree = /\b(free|complimentary)\b/i.test(card.bonusText ?? "");
   const validity = card.validity ?? (card.validUntil ? `Until ${card.validUntil}` : undefined);
 
-  if (!portalRoot) return null;
+  if (!embedded && !portalRoot) return null;
 
-  return createPortal(
+  const content = (
     <div
-      className={`promo-campaign-overlay fixed inset-0 z-50 grid place-items-center bg-[#4C5534]/60 p-3 backdrop-blur-sm sm:p-5 ${closing ? "promo-campaign-closing" : ""}`}
-      onClick={requestClose}
+      className={embedded ? "w-full" : `promo-campaign-overlay fixed inset-0 z-50 grid place-items-center bg-[#4C5534]/60 p-3 backdrop-blur-sm sm:p-5 ${closing ? "promo-campaign-closing" : ""}`}
+      onClick={embedded ? undefined : requestClose}
     >
       <section
         ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="promo-detail-title"
-        className="promo-campaign-panel relative flex h-[min(680px,90dvh)] w-full max-w-[920px] overflow-hidden rounded-[24px] border border-[#B39552]/30 bg-[#F6F3ED] text-[#4C5534] shadow-2xl"
+        role={embedded ? undefined : "dialog"}
+        aria-modal={embedded ? undefined : true}
+        aria-labelledby={embedded ? "promo-preview-detail-title" : "promo-detail-title"}
+        className={embedded ? "promo-campaign-panel relative flex w-full overflow-hidden rounded-2xl border border-[#B39552]/30 bg-[#F6F3ED] text-[#4C5534]" : "promo-campaign-panel relative flex h-[min(680px,90dvh)] w-full max-w-[920px] overflow-hidden rounded-[24px] border border-[#B39552]/30 bg-[#F6F3ED] text-[#4C5534] shadow-2xl"}
         onClick={event => event.stopPropagation()}
       >
-        <button type="button" aria-label="Close promo details" onClick={requestClose}
+        {!embedded && <button type="button" aria-label="Close promo details" onClick={requestClose}
           className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full border border-[#B39552]/35 bg-[#F6F3ED] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F6442]">
           <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-        </button>
+        </button>}
 
-        <div className="flex min-h-0 w-full flex-col md:grid md:grid-cols-[45%_55%]">
-          <div className="relative h-36 shrink-0 overflow-hidden bg-[#4F6442]/10 sm:h-44 md:h-full">
+        <div className={embedded ? "flex min-h-0 w-full flex-col" : "flex min-h-0 w-full flex-col md:grid md:grid-cols-[45%_55%]"}>
+          <div className={embedded ? "relative h-48 shrink-0 overflow-hidden bg-[#4F6442]/10" : "relative h-36 shrink-0 overflow-hidden bg-[#4F6442]/10 sm:h-44 md:h-full"}>
             {card.image && failedImage !== card.image ? (
               <Image src={card.image} alt={card.title} fill sizes="(max-width: 767px) 95vw, 415px"
-                className="object-cover" onError={() => setFailedImage(card.image)} />
+                className="object-cover" unoptimized={embedded || card.image.startsWith("data:")} onError={() => setFailedImage(card.image)} />
             ) : (
               <div className="flex h-full items-center justify-center px-8 text-center font-seasons text-3xl">{card.title}</div>
             )}
@@ -223,12 +227,16 @@ export function PromoModal({
               <header className="md:pr-10">
                 {card.badge && <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#4F6442]"><CampaignBadge label={card.badge} /></p>}
                 <p className="mt-3 font-montserrat text-[9px] uppercase tracking-[0.14em]">{card.categoryLabel}</p>
-                <h2 id="promo-detail-title" className="mt-1 font-seasons text-[clamp(1.9rem,4vw,2.7rem)] leading-none">{card.title}</h2>
+                <h2 id={embedded ? "promo-preview-detail-title" : "promo-detail-title"} className="mt-1 font-seasons text-[clamp(1.9rem,4vw,2.7rem)] leading-none">{card.title}</h2>
+                {card.subtitle && <p className="mt-2 font-montserrat text-xs leading-5">{card.subtitle}</p>}
               </header>
+              {card.description && <p className="mt-3 whitespace-pre-line font-montserrat text-xs leading-6">{card.description}</p>}
+              {!!card.recommendedFor?.length && <section className="mt-3 font-montserrat text-xs leading-6"><h3 className="font-semibold">Recommended for</h3><ul className="list-disc pl-4">{card.recommendedFor.map((item, index) => <li key={index}>{item}</li>)}</ul></section>}
+              {card.bonusText && !bonusIsFree && <p className="mt-3 font-montserrat text-xs leading-6">{card.bonusText}</p>}
 
               <section aria-label="Promotion pricing" className="promo-campaign-pricing mt-4 rounded-2xl bg-[#4C5534] px-4 py-3 text-white">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-montserrat text-[9px] font-medium uppercase tracking-[0.12em]">For as low as</p>
+                  <p className="font-montserrat text-[9px] font-medium uppercase tracking-[0.12em]">{inferPromotionPriceMode(card) === "starting" ? "Starting from" : inferPromotionPriceMode(card) === "range" ? "Price range" : "Promotional price"}</p>
                   {discount && <span className="ml-auto shrink-0 rounded-full bg-[#F6F3ED] px-2.5 py-1 font-montserrat text-[9px] font-semibold text-[#4C5534]">{discount}</span>}
                 </div>
                 {regularLabel && (
@@ -245,7 +253,7 @@ export function PromoModal({
                         <path d="M3 4h7l10 10-7 7L3 11V4Z" strokeLinejoin="round" />
                         <circle cx="7.5" cy="8.5" r="1" />
                       </svg>
-                      <span className="font-serif text-[clamp(1.15rem,2.3vw,1.4rem)] leading-snug md:whitespace-nowrap">Save {formatPrice(savingsAmount)} on this offer</span>
+                      <span className="font-serif text-[clamp(1.15rem,2.3vw,1.4rem)] leading-snug">Save {formatPrice(savingsAmount)} on this offer</span>
                     </p>
                     {!startingPrice && /per bottle/i.test(promoLabel ?? "") && <p className="mt-1 font-montserrat text-[9px] leading-4 text-white/75">Savings per bottle.</p>}
                   </div>
@@ -288,7 +296,7 @@ export function PromoModal({
               )}
             </div>
             <footer className="relative shrink-0 border-t border-[#B39552]/30 bg-[#F6F3ED] px-5 py-4 sm:px-7">
-              {showDetailsHint && (
+              {!embedded && showDetailsHint && (
                 <button type="button" onClick={viewMoreDetails}
                   className="absolute inset-x-0 bottom-full flex min-h-9 flex-col items-center justify-center gap-0.5 bg-[#F6F3ED] font-montserrat text-[9px] font-medium text-[#4F6442] hover:text-[#4C5534] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#4F6442]">
                   <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-full h-12 bg-gradient-to-b from-[#F6F3ED]/0 via-[#F6F3ED]/80 to-[#F6F3ED]" />
@@ -298,23 +306,23 @@ export function PromoModal({
                   </svg>
                 </button>
               )}
-              <BookingTrigger initialTreatment={card.title}
+              {embedded ? <button type="button" disabled className="min-h-12 w-full rounded-full bg-[#4C5534] px-5 font-montserrat text-xs font-semibold text-white">Avail This Promo</button> : <BookingTrigger initialTreatment={card.title}
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#4C5534] px-5 font-montserrat text-xs font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#4F6442] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F6442] motion-reduce:transform-none motion-reduce:transition-none">
                 Avail This Promo <ChevronRightIcon className="size-4" />
-              </BookingTrigger>
+              </BookingTrigger>}
             </footer>
           </div>
         </div>
       </section>
-    </div>,
-    portalRoot
+    </div>
   );
+  return embedded ? content : createPortal(content, portalRoot!);
 }
 
 // ---------------------------------------------------------------------------
 // Promo card — prominent discount and pricing, no hover-dependent content
 // ---------------------------------------------------------------------------
-function PromoCardItem({
+export function PromoCardItem({
   card,
   index,
   onClick,
@@ -323,12 +331,8 @@ function PromoCardItem({
   index: number;
   onClick: () => void;
 }) {
-  const discountLabel =
-    typeof card.promoPrice === "number" &&
-    typeof card.regularPrice === "number" &&
-    card.regularPrice > 0
-      ? `${Math.round((1 - card.promoPrice / card.regularPrice) * 100)}% OFF`
-      : card.discountLabel;
+  const calculated = promotionPriceSummary(card);
+  const discountLabel = calculated.savings ? `${calculated.discount}% OFF` : card.discountLabel;
 
   return (
     <button
@@ -340,18 +344,19 @@ function PromoCardItem({
       className="group flex w-full flex-col overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white text-left shadow-[0_8px_24px_-20px_rgba(30,58,42,0.28)] transition-[transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,0.7,0.28,1)] hover:-translate-y-0.5 hover:border-[#B39552]/40 hover:shadow-[0_20px_44px_-20px_rgba(30,58,42,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4C5534] focus-visible:ring-offset-2 motion-reduce:hover:translate-y-0"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#E7E1D7]">
-        <Image
+        {card.image ? <Image
           src={card.image}
           alt={card.title}
           fill
+          unoptimized={card.image.startsWith("data:")}
           quality={85}
           sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
           className="object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.035] motion-reduce:group-hover:scale-100"
-        />
+        /> : <div className="flex h-full items-center justify-center p-8 font-seasons text-2xl text-[#80755F]">Your promotion image</div>}
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-        <span className="absolute left-4 top-4 rounded-full bg-[#4C5534] px-3 py-1.5 font-montserrat text-[10px] tracking-[0.06em] text-white">
+        {card.badge && <span className="absolute left-4 top-4 rounded-full bg-[#4C5534] px-3 py-1.5 font-montserrat text-[10px] tracking-[0.06em] text-white">
           <CampaignBadge label={card.badge} />
-        </span>
+        </span>}
         {discountLabel && (
           <span className="absolute right-4 top-4 rounded-full bg-[#F4E9D7] px-3 py-1.5 font-montserrat text-[10px] font-bold tracking-[0.06em] text-[#4C5534]">
             {discountLabel}
@@ -381,9 +386,9 @@ function PromoCardItem({
               </span>
             )}
           </div>
-          {card.savings && (
+          {(calculated.savings > 0 || card.savings) && (
             <p className="mt-2 font-montserrat text-[11px] font-semibold text-[#4f6442]">
-              {card.savings}
+              {calculated.savings > 0 ? `Save ${formatPrice(calculated.savings)}` : card.savings}
             </p>
           )}
         </div>
