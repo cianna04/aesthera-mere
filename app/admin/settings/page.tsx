@@ -3,6 +3,7 @@ import SettingsWorkspace from "@/components/admin/SettingsWorkspace";
 import { getContentEntries } from "@/lib/site-content";
 import { Suspense } from "react";
 import AdminLoading from "@/app/admin/loading";
+import AboutExtraSettings from "@/components/admin/AboutExtraSettings";
 
 export const metadata: Metadata = {
   title: "Settings | Aesthera Mère Admin",
@@ -14,5 +15,6 @@ export default function SettingsPage() {
 }
 
 async function SettingsContent() {
-  return <SettingsWorkspace initialEntries={await getContentEntries()} />;
+  const entries = await getContentEntries();
+  return <><SettingsWorkspace initialEntries={entries} /><AboutExtraSettings initialEntries={entries} sectionId="seo" /></>;
 }

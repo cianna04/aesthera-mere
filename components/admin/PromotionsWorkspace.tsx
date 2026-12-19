@@ -2,6 +2,7 @@
 
 import AdminDropdown from "@/components/admin/AdminDropdown";
 import PromotionEditor, { type PromotionSaveIntent } from "./PromotionEditor";
+import PromotionRemoveDialog from "./PromotionRemoveDialog";
 
 
 import Image from "next/image";
@@ -44,6 +45,7 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
   const [form, setForm] = useState<PromoForm>(blank);
   const [notice, setNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PromoCard | null>(null);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     queueMicrotask(() => setTodayDate(new Date().toISOString().slice(0, 10)));
@@ -145,7 +147,8 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
   }
 
   async function confirmDelete() {
-    if (!pendingDelete) return;
+    if (!pendingDelete || saving) return;
+    setDeleteError("");
     setSaving(true);
     try {
       const response = await fetch("/api/admin/promotions", {
@@ -156,11 +159,12 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to remove promotion.");
       setPromos((current) => current.filter((item) => item.id !== pendingDelete.id));
+      if (editingId === pendingDelete.id) closeForm();
       setPendingDelete(null);
       setNotice("Promotion removed from the public website and Supabase list.");
       router.refresh();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Unable to remove promotion.");
+      setDeleteError(error instanceof Error ? error.message : "Unable to remove promotion.");
     } finally {
       setSaving(false);
     }
@@ -254,7 +258,7 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                   <button type="button" onClick={() => edit(promo)} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] hover:bg-[#F5F1E7]">Edit details</button>
                   <button type="button" onClick={() => toggleActive(promo)} disabled={draft || expired || saving} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] hover:bg-[#F5F1E7] disabled:cursor-not-allowed disabled:opacity-40">{draft ? "Draft" : promo.isActive === false ? "Activate" : "Deactivate"}</button>
-                  <button type="button" onClick={() => setPendingDelete(promo)} disabled={saving} className="min-h-9 rounded-full border border-[#8A5148]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#8A5148] hover:bg-[#FBF0ED] disabled:opacity-40">Remove</button>
+                  <button type="button" onClick={() => { setDeleteError(""); setNotice(""); setPendingDelete(promo); }} disabled={saving} className="min-h-9 rounded-full border border-[#8A5148]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#8A5148] hover:bg-[#FBF0ED] disabled:opacity-40">Remove</button>
                 </div>
               </article>
               {editingId === promo.id && promotionForm && <div className="bg-[#F2EBDD] p-4 sm:p-5">{promotionForm}</div>}
@@ -265,8 +269,8 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
 
       </section>
       <PromotionPackagesEditor initialMenu={initialPackages} />
-      {pendingDelete && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#172119]/55 px-5 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDelete(null); }}><section role="alertdialog" aria-modal="true" aria-labelledby="delete-promo-title" className="w-full max-w-[440px] rounded-[24px] border border-[#4C5534]/10 bg-[#FFFCF3] p-6 shadow-2xl"><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#8A5148]">Remove promotion</p><h2 id="delete-promo-title" className="font-seasons mt-2 text-2xl">Are you sure?</h2><p className="mt-3 font-montserrat text-xs leading-6 text-[#80755F]">Remove <strong>{pendingDelete.title}</strong> from the promotions list?</p><div className="mt-7 flex justify-end gap-2"><button type="button" onClick={() => setPendingDelete(null)} className="min-h-11 rounded-full border border-[#4C5534]/20 px-5 font-montserrat text-[9px] font-semibold uppercase">Cancel</button><button type="button" onClick={confirmDelete} className="min-h-11 rounded-full bg-[#8A5148] px-5 font-montserrat text-[9px] font-semibold uppercase text-white">Remove</button></div></section></div>}
-      {notice && <div role="status" className="fixed bottom-5 right-5 z-[60] max-w-sm rounded-2xl border border-[#80755F]/15 bg-[#F7F2E8] px-5 py-4 font-montserrat text-[10px] leading-5 text-[#4F6442] shadow-xl">{notice}</div>}
+      {pendingDelete && <PromotionRemoveDialog title={pendingDelete.title} saving={saving} error={deleteError} onCancel={() => { if (!saving) setPendingDelete(null); }} onConfirm={() => void confirmDelete()} />}
+      {notice && !pendingDelete && <div role="status" className="fixed bottom-5 right-5 z-[60] max-w-sm rounded-2xl border border-[#80755F]/15 bg-[#F7F2E8] px-5 py-4 font-montserrat text-[10px] leading-5 text-[#4F6442] shadow-xl">{notice}</div>}
     </main>
     </>
   );

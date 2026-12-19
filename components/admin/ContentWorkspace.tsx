@@ -15,7 +15,6 @@ type Props = { initialEntries: ContentEntry[] };
 type FormState = Omit<ContentEntry, "id" | "updatedAt">;
 
 const categories: ContentCategory[] = [
-  "About Us",
   "FAQ",
   "Contact Details",
   "Clinic Hours",
@@ -171,6 +170,13 @@ export default function ContentWorkspace({ initialEntries }: Props) {
             </AdminDropdown>
           </label>
         </div>
+        {form.category === "About Us" && (
+          <p className="font-montserrat text-xs leading-6 text-[#687260]">
+            {editingId?.startsWith("about-home-")
+              ? "The content field appears in the homepage About section. The title is an admin label."
+              : "The title and content appear in this section of the public About Us page."}
+          </p>
+        )}
         {form.category === "FAQ" && <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">FAQ section</span><AdminDropdown value={form.faqCategory} onChange={(event) => update("faqCategory", event.target.value as ContentEntry["faqCategory"])} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs">{FAQ_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</AdminDropdown></label>}
         <label className="block">
           <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Title *</span>

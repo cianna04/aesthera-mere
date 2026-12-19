@@ -2,7 +2,7 @@ export type AdminRole = "superadmin" | "admin" | "marketing";
 
 export const ADMIN_MODULES = [
   "overview", "appointments", "calendar", "availability", "patients", "homepage", "doctors", "treatments",
-  "promotions", "results", "testimonials", "content", "reports",
+  "promotions", "results", "testimonials", "about", "content", "reports",
   "users", "settings", "audit-logs",
 ] as const;
 export type AdminModule = typeof ADMIN_MODULES[number];
@@ -10,7 +10,7 @@ export type AdminModule = typeof ADMIN_MODULES[number];
 export const ROLE_MODULES: Record<AdminRole, readonly AdminModule[]> = {
   superadmin: ADMIN_MODULES,
   admin: ["overview", "appointments", "calendar", "availability", "patients"],
-  marketing: ["promotions", "results", "testimonials", "content"],
+  marketing: ["promotions", "results", "testimonials", "about", "content"],
 };
 
 export const ROLE_ROOTS: Record<AdminRole, string> = {

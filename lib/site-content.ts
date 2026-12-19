@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { io } from "next/cache";
 import type { ContentEntry } from "@/types/content";
+import { withAboutDefaults } from "@/lib/about-content";
 
 export const siteContentColumns = "id,category,title,body,status,faq_category,sort_order,updated_at";
 
@@ -34,7 +35,7 @@ export async function getContentEntries(): Promise<ContentEntry[]> {
   const { data, error } = await db.from("site_content").select(siteContentColumns)
     .eq("is_active", true).order("sort_order").order("id");
   if (error) throw new Error(`Unable to load website content: ${error.code || error.message}`);
-  return (data as SiteContentRow[]).map(asContentEntry);
+  return withAboutDefaults((data as SiteContentRow[]).map(asContentEntry));
 }
 
 export function publishedContent(entries: ContentEntry[], id: string): ContentEntry {

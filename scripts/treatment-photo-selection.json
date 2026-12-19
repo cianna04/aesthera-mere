@@ -1,0 +1,32 @@
+{
+  "directory": "public/images/treatments/prepared",
+  "width": 1200,
+  "height": 900,
+  "assignments": {
+    "korean-age-defy-facial": "skin-male",
+    "thera-premium-filler": "volume-male",
+    "thera-elite-filler": "skin-male",
+    "thera-hifu-contouring-face-neck": "face-lift",
+    "ultraformer-mpt-face-neck": "contour-male",
+    "thera-hifu-contouring-body": "body-female",
+    "thera-exilift-360": "body-arms",
+    "therasculpt-neo": "body-tone",
+    "thera-prp-regenerative-therapy-hair": "hair-care",
+    "hair-thera-xosomes-premium-dr-pen": "long-hair",
+    "hair-thera-xosomes-premium-remeepro": "volume-male",
+    "hair-thera-xosomes-elite-dr-pen": "contour-male",
+    "hair-thera-xosomes-elite-remeepro": "skin-male"
+  },
+  "replaceBrokenImages": ["korean-age-defy-facial"],
+  "models": {
+    "face-lift": "female-long-hair",
+    "long-hair": "female-long-hair",
+    "skin-male": "male-center-part",
+    "volume-male": "male-facial-hair",
+    "contour-male": "male-side-part",
+    "body-tone": "male-side-part",
+    "body-female": "female-long-hair",
+    "body-arms": "female-curly-hair",
+    "hair-care": "female-curly-hair"
+  }
+}

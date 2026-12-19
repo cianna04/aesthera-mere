@@ -12,5 +12,5 @@ export default function AdminContentPage() {
 }
 
 async function AdminContentData() {
-  return <ContentWorkspace initialEntries={await getContentEntries()} />;
+  return <ContentWorkspace initialEntries={(await getContentEntries()).filter((entry) => entry.category !== "About Us")} />;
 }

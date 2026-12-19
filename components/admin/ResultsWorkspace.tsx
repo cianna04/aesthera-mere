@@ -7,6 +7,7 @@ import type { HomepageComparisonRef } from "@/lib/homepage-result-order";
 import AdminModalPortal from "@/components/admin/AdminModalPortal";
 
 import AdminCloseButton from "@/components/admin/AdminCloseButton";
+import AdminDropdown from "@/components/admin/AdminDropdown";
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -47,6 +48,9 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
   const [saving, setSaving] = useState(false);
   const [activeCrop, setActiveCrop] = useState<ImageSide | null>(null);
   const [query, setQuery] = useState("");
+  const [treatmentFilter, setTreatmentFilter] = useState("");
+  const [publicationFilter, setPublicationFilter] = useState<"all" | "published" | "draft">("all");
+  const [homepageFilter, setHomepageFilter] = useState<"all" | "selected" | "not-selected">("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -54,11 +58,25 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
   const [pendingDelete, setPendingDelete] = useState<ResultEntry | null>(null);
   const [arrangeOpen, setArrangeOpen] = useState(false);
   const homepageItems = useMemo(() => items.filter((item) => item.showOnHomepage).sort(compareHomepageOrder), [items]);
+  const treatmentOptions = useMemo(() => [...new Set(items.map((item) => item.title))].sort((a, b) => a.localeCompare(b)), [items]);
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return items.filter((item) => !term || [item.title, item.view].some((value) => value.toLowerCase().includes(term)));
-  }, [items, query]);
+    return items.filter((item) => {
+      const matchesSearch = !term || [item.title, item.view].some((value) => value.toLowerCase().includes(term));
+      const matchesTreatment = !treatmentFilter || item.title === treatmentFilter;
+      const matchesPublication = publicationFilter === "all" || (publicationFilter === "published" ? item.isPublished : !item.isPublished);
+      const matchesHomepage = homepageFilter === "all" || (homepageFilter === "selected" ? item.showOnHomepage : !item.showOnHomepage);
+      return matchesSearch && matchesTreatment && matchesPublication && matchesHomepage;
+    });
+  }, [items, query, treatmentFilter, publicationFilter, homepageFilter]);
+
+  function clearFilters() {
+    setQuery("");
+    setTreatmentFilter("");
+    setPublicationFilter("all");
+    setHomepageFilter("all");
+  }
 
   function openAdd() {
     setActiveCrop(null);
@@ -263,12 +281,42 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
         <section>
           <p className="mb-4 font-montserrat text-[10px] leading-5 text-[#80755F]">Choose which comparisons to show on the homepage. Only published results appear there.</p>
           <p id="result-publication-note" className="mb-4 font-montserrat text-[10px] leading-5 text-[#80755F]">Publishing or unpublishing a result also updates its other views.</p>
-          <div className="mb-5 flex justify-end">
-            <label className="flex min-h-10 w-full items-center gap-2 rounded-full border border-[#80755F]/20 bg-[#F7F2E8] px-4 sm:max-w-[320px]">
+          <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <label className="block sm:col-span-2 xl:col-span-1">
+              <span className="mb-1.5 block font-montserrat text-[9px] font-semibold text-[#80755F]">Search</span>
+              <span className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-[#80755F]/20 bg-[#F7F2E8] px-4">
               <Icon><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></Icon>
               <span className="sr-only">Search results</span>
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search treatment or view..." className="min-w-0 flex-1 bg-transparent font-montserrat text-[10px] outline-none" />
+              <input aria-label="Search results" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search treatment or view..." className="min-w-0 flex-1 bg-transparent font-montserrat text-[10px] outline-none" />
+              </span>
             </label>
+            <label className="block">
+              <span className="mb-1.5 block font-montserrat text-[9px] font-semibold text-[#80755F]">Treatment</span>
+              <AdminDropdown aria-label="Filter results by treatment" value={treatmentFilter} onChange={(event) => setTreatmentFilter(event.target.value)}>
+                <option value="">All treatments</option>
+                {treatmentOptions.map((treatment) => <option key={treatment} value={treatment}>{treatment}</option>)}
+              </AdminDropdown>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block font-montserrat text-[9px] font-semibold text-[#80755F]">Publication status</span>
+              <AdminDropdown aria-label="Filter results by publication status" value={publicationFilter} onChange={(event) => setPublicationFilter(event.target.value as typeof publicationFilter)}>
+                <option value="all">All statuses</option>
+                <option value="published">Published</option>
+                <option value="draft">Draft</option>
+              </AdminDropdown>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block font-montserrat text-[9px] font-semibold text-[#80755F]">Homepage selection</span>
+              <AdminDropdown aria-label="Filter results by homepage selection" value={homepageFilter} onChange={(event) => setHomepageFilter(event.target.value as typeof homepageFilter)}>
+                <option value="all">All comparisons</option>
+                <option value="selected">Selected for homepage</option>
+                <option value="not-selected">Not selected for homepage</option>
+              </AdminDropdown>
+            </label>
+          </div>
+          <div className="mb-5 flex min-h-9 flex-wrap items-center justify-between gap-2">
+            <p role="status" className="font-montserrat text-[10px] text-[#80755F]">Showing {visible.length} of {items.length} comparisons</p>
+            {(query || treatmentFilter || publicationFilter !== "all" || homepageFilter !== "all") && <button type="button" onClick={clearFilters} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[10px] font-semibold text-[#4C5534] hover:bg-[#E8EEE3]">Clear filters</button>}
           </div>
 
           {visible.length > 0 ? (
@@ -303,7 +351,7 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
                 </label>
               </article>)}
             </div>
-          ) : <div className="rounded-[22px] border border-dashed border-[#80755F]/25 bg-[#F8F4EB] px-6 py-16 text-center"><p className="font-seasons text-2xl text-[#4C5534]">No matching results</p><p className="mt-2 font-montserrat text-[10px] text-[#80755F]">Try another treatment name or view.</p></div>}
+          ) : <div className="rounded-[22px] border border-dashed border-[#80755F]/25 bg-[#F8F4EB] px-6 py-16 text-center"><p className="font-seasons text-2xl text-[#4C5534]">No matching results</p><p className="mt-2 font-montserrat text-[10px] text-[#80755F]">Try another treatment name, view, or filter.</p></div>}
         </section>
       </div>
 

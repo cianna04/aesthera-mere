@@ -46,6 +46,7 @@ export async function POST(request: Request) {
     if (!validContent(submitted.content)) return fail("Invalid content details.", 400);
     if (submitted.id !== undefined && (typeof submitted.id !== "string" || !idPattern.test(submitted.id))) return fail("Invalid content ID.", 400);
     const item = submitted.content;
+    if (item.category === "About Us") return fail("Use the About Us editor to save this page.", 400);
     const editing = typeof submitted.id === "string";
     const id = editing ? submitted.id as string : `faq-${crypto.randomUUID()}`;
     if (!editing && item.category !== "FAQ") return fail("Only FAQ entries can be added.", 400);

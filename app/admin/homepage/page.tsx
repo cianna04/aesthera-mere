@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import HomepageWorkspace from "@/components/admin/HomepageWorkspace";
 import { getHomepageHero } from "@/lib/homepage-hero";
 import AdminLoading from "@/app/admin/loading";
+import AboutExtraSettings from "@/components/admin/AboutExtraSettings";
+import { getContentEntries } from "@/lib/site-content";
 
 export const metadata: Metadata = {
   title: "Homepage | Aesthera Mère Admin",
@@ -10,7 +12,8 @@ export const metadata: Metadata = {
 };
 
 async function HomepageEditor() {
-  return <HomepageWorkspace initialSettings={await getHomepageHero()} />;
+  const [settings, entries] = await Promise.all([getHomepageHero(), getContentEntries()]);
+  return <><HomepageWorkspace initialSettings={settings} /><AboutExtraSettings initialEntries={entries} sectionId="homepage" /></>;
 }
 
 export default function AdminHomepagePage() {

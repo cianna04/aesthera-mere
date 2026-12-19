@@ -13,6 +13,7 @@ import Promotions from "@/app/admin/promotions/page";
 import Results from "@/app/admin/results/page";
 import Testimonials from "@/app/admin/testimonials/page";
 import Content from "@/app/admin/content/page";
+import About from "@/app/admin/about/page";
 import Reports from "@/app/admin/reports/page";
 import Users from "@/app/admin/users/page";
 import Settings from "@/app/admin/settings/page";
@@ -22,7 +23,7 @@ import Overview from "@/app/admin/page";
 const pages: Record<string, ComponentType> = {
   overview: Overview, appointments: Appointments, calendar: Calendar, availability: Availability, patients: Patients, homepage: Homepage,
   doctors: Doctors, treatments: Treatments, promotions: Promotions, results: Results,
-  testimonials: Testimonials, content: Content, reports: Reports,
+  testimonials: Testimonials, about: About, content: Content, reports: Reports,
   users: Users, settings: Settings, "audit-logs": AuditLogs,
 };
 

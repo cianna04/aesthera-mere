@@ -40,6 +40,206 @@
     "updatedAt": "Not recorded"
   },
   {
+    "id": "about-hero",
+    "category": "About Us",
+    "title": "Care with",
+    "body": "lasting meaning.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-intro",
+    "category": "About Us",
+    "title": "Hero introduction",
+    "body": "Aesthera Mère is RiveraMère Innovations Inc.'s flagship aesthetic clinic—created around the belief that beauty care should combine medical insight, honest guidance, and a genuinely personal experience.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-story-label",
+    "category": "About Us",
+    "title": "Story section label",
+    "body": "01 / The clinic story",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-founded",
+    "category": "About Us",
+    "title": "Founded",
+    "body": "2025",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-company",
+    "category": "About Us",
+    "title": "Parent company",
+    "body": "RiveraMère Innovations Inc.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-philosophy-label",
+    "category": "About Us",
+    "title": "Philosophy section label",
+    "body": "02 / Philosophy",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-philosophy",
+    "category": "About Us",
+    "title": "Beauty is personal.",
+    "body": "Care should be, too.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-quote",
+    "category": "About Us",
+    "title": "Philosophy quote",
+    "body": "“Rather than simply providing services, we aim to build lasting relationships founded on genuine care, professional excellence, and integrity.”",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-value-1",
+    "category": "About Us",
+    "title": "Integrity First",
+    "body": "Honest, transparent, and ethical decision-making in every recommendation.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-value-2",
+    "category": "About Us",
+    "title": "Excellence in Care",
+    "body": "Professional expertise, continuous improvement, and uncompromising standards.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-value-3",
+    "category": "About Us",
+    "title": "Innovation with Purpose",
+    "body": "Thoughtful use of modern technologies to create meaningful improvements.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-value-4",
+    "category": "About Us",
+    "title": "Accountability",
+    "body": "Ownership of our actions, commitments, and the quality of every client experience.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-value-5",
+    "category": "About Us",
+    "title": "People-Centered",
+    "body": "Care that begins with listening and respects each client's goals and comfort.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-facility",
+    "category": "About Us",
+    "title": "03 / The clinic",
+    "body": "Designed for comfort",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-image-1",
+    "category": "About Us",
+    "title": "Aesthera Mère clinic reception",
+    "body": "/images/about/about.png",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-image-2",
+    "category": "About Us",
+    "title": "Aesthera Mère treatment room",
+    "body": "/images/about/about2.png",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-image-3",
+    "category": "About Us",
+    "title": "Aesthera Mère clinic interior",
+    "body": "/images/about/about3.png",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-visit",
+    "category": "About Us",
+    "title": "Visit Us",
+    "body": "/contact",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-credentials-label",
+    "category": "About Us",
+    "title": "Credentials section label",
+    "body": "Professional standards",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-credentials",
+    "category": "About Us",
+    "title": "Licenses & accreditations",
+    "body": "Current clinic, physician, and professional credentials are available for verification by direct request. We recommend asking our team to provide the relevant license or registration before your procedure.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-verification",
+    "category": "About Us",
+    "title": "Request Verification",
+    "body": "clinic-phone",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-partners-label",
+    "category": "About Us",
+    "title": "Partners section label",
+    "body": "Payment partners",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-partners",
+    "category": "About Us",
+    "title": "HMO partners",
+    "body": "A published HMO partner list is not yet available on this page. Please contact the clinic to confirm coverage, eligibility, required documents, and cash-out requirements before booking.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-coverage",
+    "category": "About Us",
+    "title": "Confirm Coverage",
+    "body": "/contact",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
+    "id": "about-seo",
+    "category": "About Us",
+    "title": "About Aesthera Mère | Our Story, Philosophy & Clinic",
+    "body": "Discover the Aesthera Mère story, philosophy, clinic, and professional standards.",
+    "status": "published",
+    "updatedAt": "Not recorded"
+  },
+  {
     "id": "faq-book-consultation",
     "category": "FAQ",
     "title": "How can I book an appointment?",

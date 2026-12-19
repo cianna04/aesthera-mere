@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report",
     "test:assistant": "node --experimental-strip-types --test tests/assistant-policy.test.ts tests/assistant-content.test.ts tests/assistant-dialogue.test.ts tests/assistant-knowledge-boundary.test.ts tests/assistant-availability.test.ts tests/assistant-context.test.ts tests/assistant-catalog.test.ts tests/assistant-grounding.test.ts tests/promo-visibility.test.ts"
   },
   "dependencies": {
@@ -18,6 +20,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
